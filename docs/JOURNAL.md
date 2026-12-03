@@ -6,6 +6,22 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.9.4"></a>
+## 0.9.4 — 3 décembre 2026
+
+**Trois failles de déni de service dans la pile WebSocket (`ws`, `engine.io`, `socket.io-adapter`) sont corrigées.**
+
+Corrigé
+- **`ws` 8.21 → 8.23.1** (GHSA-37g9-w4hg-h9qr, gravité haute) : un client qui envoie beaucoup de pings sans lire les réponses pouvait faire grossir la mémoire du serveur, les « pong » automatiques s'accumulant sans limite.
+- **`engine.io` 6.6.11 → 6.6.13** (GHSA-v775-f652-7rv6, gravité haute) : une erreur survenue pendant la mise à niveau d'une connexion en WebSocket n'était pas gérée, ce qui permettait de faire tomber la connexion de transport.
+- **`socket.io-adapter` 2.5.8 → 2.5.9**, qui dépendait de la `ws` vulnérable.
+- Seul le fichier de verrouillage change : `package.json` garde les mêmes plages. L'audit des dépendances de production (`npm audit`) passe à zéro faille ; il échouait sur toutes les pull requests, y compris celles de Dependabot (`@types/node`, groupe d'actions), dont les tests passaient.
+
+Documentation
+- Bilan de sécurité : les dépendances de développement (outils d'essai uniquement, absentes de l'image) gardent trois alertes que seul un changement majeur répare ; elles sont listées dans « ce qui reste à faire ».
+
+---
+
 <a name="v0.9.3"></a>
 ## 0.9.3 — 30 octobre 2026
 
