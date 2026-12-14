@@ -6,6 +6,20 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.9.5"></a>
+## 0.9.5 — 14 décembre 2026
+
+**La dernière copie vulnérable de `ws`, celle des outils d'essai, est remplacée : le contrôle OpenSSF Scorecard ne signale plus de faille.**
+
+Corrigé
+- **`engine.io-client` 6.6.7 → 6.6.9, donc `ws` 8.21.3 → 8.23.2** (GHSA-37g9-w4hg-h9qr, gravité haute). La 0.9.4 avait corrigé la copie de `ws` utilisée par le serveur, mais `socket.io-client`, la bibliothèque des tests, tirait par `engine.io-client` une `ws` figée en 8.21, que Scorecard continuait de signaler (alerte 35 du contrôle de code). La nouvelle `engine.io-client` accepte `ws ^8.23.0` : les deux copies de `ws` propres au serveur disparaissent aussi, il n'en reste qu'une, à jour.
+- Seul le fichier de verrouillage change : `package.json` garde les mêmes plages, sans changement majeur de la bibliothèque d'essai. L'image publiée n'embarquait pas la copie vulnérable (`npm ci --omit=dev`) ; `npm audit`, dépendances de développement comprises, passe à zéro faille.
+
+Documentation
+- Bilan de sécurité : la ligne sur les alertes des dépendances de développement est retirée, ces alertes n'existent plus.
+
+---
+
 <a name="v0.9.4"></a>
 ## 0.9.4 — 3 décembre 2026
 
