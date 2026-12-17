@@ -8,7 +8,7 @@ ARG APP_REVISION
 ARG APP_BUILT_AT
 
 # --- Étape 1 : construire le client (TypeScript → JavaScript, dépendances de développement)
-FROM node:26.13-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.14-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json tsconfig.json ./
 COPY packages/core/package.json packages/core/
@@ -20,7 +20,7 @@ COPY packages ./packages
 RUN npm run build
 
 # --- Étape 2 : dépendances de production seulement
-FROM node:26.13-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS deps
+FROM node:26.14-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
@@ -30,7 +30,7 @@ COPY packages/client/package.json packages/client/
 RUN npm ci --omit=dev --ignore-scripts
 
 # --- Étape 3 : image finale
-FROM node:26.13-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+FROM node:26.14-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS runtime
 ARG APP_VERSION
 ARG APP_REVISION
 ARG APP_BUILT_AT
