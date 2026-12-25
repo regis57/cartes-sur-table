@@ -1,13 +1,70 @@
 name: Problème
 description: Quelque chose ne marche pas
-labels: [bug]
+labels: [bug, contact]
 body:
-  - type: textarea
+  - type: markdown
     attributes:
-      label: Ce qui se passe
-      description: Jeu, mode (solo, en ligne, entre amis), appareil et navigateur.
+      value: |
+        ## D'abord, les réponses en deux minutes
+
+        - **[Les règles](https://jeuxdecartes.altiplume.com/regles/)** : un coup refusé ou un score qui surprend s'y explique presque toujours.
+        - **[Installer le site comme une application](https://jeuxdecartes.altiplume.com/installer/)**, sur téléphone comme sur ordinateur.
+        - **[À propos](https://jeuxdecartes.altiplume.com/a-propos/)** : le site est en version d'essai ; cette page donne la version en cours et ce qui a changé.
+
+        Pas de compte GitHub, ou rien à rendre public ? Écrivez à l'adresse des **[mentions légales](https://jeuxdecartes.altiplume.com/mentions-legales/)**.
+
+        Toujours bloqué ? Remplissez ce formulaire. Cartes sur table est un projet de temps libre : aucun délai n'est promis, mais chaque message est lu.
+  - type: dropdown
+    id: jeu
+    attributes:
+      label: Quel jeu ?
+      options:
+        - 8 Américain
+        - Tarot
+        - Belote
+        - Le site lui-même (accueil, profil, installation)
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Quel mode ?
+      options:
+        - Solo, contre des bots
+        - En ligne, avec d'autres joueurs
+        - Entre amis, avec un code
+        - Sans objet
+    validations:
+      required: true
+  - type: input
+    id: appareil
+    attributes:
+      label: Appareil et navigateur
+      placeholder: iPhone 13, Safari 18 — ou Firefox 142 sous Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version du site
+      description: Elle est écrite sur la page « À propos », à la ligne « Version du jeu en cours ».
     validations:
       required: true
   - type: textarea
+    id: constat
+    attributes:
+      label: Ce qui se passe
+      description: Ce que vous avez fait, ce que vous avez vu, et à quel moment de la partie.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
     attributes:
       label: Ce qui devrait se passer
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Avant d'envoyer
+      options:
+        - label: Cette page est publique. Ma description ne contient ni nom, ni adresse, ni code d'une table en cours
+          required: true

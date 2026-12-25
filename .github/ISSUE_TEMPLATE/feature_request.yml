@@ -1,6 +1,6 @@
 name: Idée
 description: Un jeu, une règle, une amélioration
-labels: [idée]
+labels: [idée, contact]
 body:
   - type: textarea
     attributes:
