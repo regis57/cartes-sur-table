@@ -158,6 +158,28 @@ release à la fusion ; pour les réglages du dépôt, **donner le texte à Régi
 Le réseau sortant du bac à sable ne va que vers les registres de paquets et GitHub : ni
 `curl`, ni téléchargement ailleurs.
 
+## Les tickets ouverts par des personnes (26 décembre 2026)
+
+« New issue » propose d'abord l'aide (les règles, l'installation, l'adresse des mentions
+légales), puis deux formulaires, *Problème* et *Idée*. Les deux posent l'étiquette
+`contact` : elle seule dit qu'une personne a écrit, et c'est elle qui se compte. Un ticket
+ouvert par un automate ne la porte pas.
+
+Un message reçu par courriel n'est pas dans le dépôt : quand Régis en transmet un, ouvrir un
+ticket `contact` qui le résume, sans nom, sans adresse, sans rien de personnel.
+
+À la clôture d'un ticket `contact`, poser **une** étiquette de cause et, quand il y en a une,
+fermer par la pull request qui supprime la cause (`Fixes #N`) :
+
+| Étiquette | La cause était | Ce qui ferme le ticket |
+|---|---|---|
+| `cause-docs` | la réponse manquait, était fausse ou introuvable | la page des règles, un texte du site ou le formulaire |
+| `cause-bug` | le site avait tort | le correctif, avec son test |
+| `cause-outside` | un navigateur, un système ou un service extérieur a changé | s'adapter, ou le dire sur la page concernée |
+| `cause-setup` | l'appareil ou le réseau de la personne | un message plus clair, si cela peut éviter le suivant |
+
+Un ticket est public : ce qui y serait personnel est retiré, et on le dit à la personne.
+
 ## Sécurité et documentation
 
 Rien n'est « ajouté après » : la vue par siège est imposée par le contrat, le serveur rejoue
