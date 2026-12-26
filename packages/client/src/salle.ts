@@ -55,6 +55,8 @@ export interface SalleJeu<V> {
   readonly id: string;
   readonly phrases: readonly string[];
   readonly seatCounts: readonly number[];
+  /** Variantes proposées à l'hôte, une case à cocher chacune (textes : `games.<id>.variants.<code>`). */
+  readonly variants?: readonly string[];
   /** Zone d'écran (élément `.siege`) qui porte ce siège, pour les bulles de réaction. */
   zoneForSeat(seat: number): HTMLElement | null;
   renderTable(view: SeatView<V>, ctx: SalleContext<V>): void;
@@ -141,6 +143,16 @@ function buildLobby(jeu: SalleJeu<unknown>): void {
   }
   niveau.append(labN, selN);
   options.append(niveau);
+  for (const code of jeu.variants ?? []) {
+    const lab = h('label', 'variante');
+    const coche = h('input');
+    coche.type = 'checkbox';
+    coche.dataset['variante'] = code;
+    const txt = h('span');
+    txt.append(h('b', '', t(`games.${jeu.id}.variants.${code}.name`)), h('small', '', t(`games.${jeu.id}.variants.${code}.hint`)));
+    lab.append(coche, txt);
+    options.append(lab);
+  }
   const regles = h('button', 'btn btn-craie', t('lobby.rules'));
   regles.type = 'button';
   regles.dataset['action'] = 'rules';
@@ -303,6 +315,9 @@ function buildDialogs(jeu: SalleJeu<unknown>): void {
 
   const titre = h('h2');
   titre.id = 'manche-titre';
+  // La boîte s'ouvre sur son titre : le premier bouton, tout en bas, la faisait défiler d'office.
+  titre.tabIndex = -1;
+  titre.autofocus = true;
   const sous = h('p');
   sous.id = 'manche-sous';
   const tableau = h('div');
@@ -618,6 +633,11 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
     return sel ? Number(sel.value) : undefined;
   };
 
+  const variantsChoice = (): { variants?: string[] } => {
+    const codes = [...document.querySelectorAll<HTMLInputElement>('[data-variante]:checked')].map((c) => c.dataset['variante'] ?? '');
+    return codes.length ? { variants: codes } : {};
+  };
+
   socket.on('connect_error', () => toast(t('site.offline'), 'erreur'));
   socket.on('serverBusy', () => {
     toast(t('site.busy'), 'erreur');
@@ -637,7 +657,9 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
     showLobbySection('privee-attente');
     $('code-partage').textContent = d.code;
     renderQueue($('privee-liste'), d.players);
-    $('privee-conseil').textContent = d.isHost ? t('lobby.host_hint') : t('lobby.guest_hint');
+    // Les invités doivent savoir à quelle règle ils vont jouer avant que l'hôte lance.
+    const regles = d.variants.map((v) => t(`games.${jeu.id}.variants.${v}.name`)).join(', ');
+    $('privee-conseil').textContent = `${regles ? `${regles}. ` : ''}${d.isHost ? t('lobby.host_hint') : t('lobby.guest_hint')}`;
     (d.isHost ? show : hide)($('btn-lancer'));
   });
   socket.on('privateDissolved', () => {
@@ -715,7 +737,7 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
     'solo': () => {
       const level = $<HTMLSelectElement>('niveau').value === 'facile' ? 'facile' : 'normal';
       const seats = seatsChoice();
-      socket.emit('solo', seats ? { ...ident(), level, seats } : { ...ident(), level });
+      socket.emit('solo', { ...ident(), level, ...(seats ? { seats } : {}), ...variantsChoice() });
     },
     'online': () => {
       showLobbySection('file');
@@ -731,7 +753,7 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
     },
     'create-private': () => {
       const seats = seatsChoice();
-      socket.emit('createPrivate', seats ? { ...ident(), seats } : ident());
+      socket.emit('createPrivate', { ...ident(), ...(seats ? { seats } : {}), ...variantsChoice() });
     },
     'join-private': () => socket.emit('joinPrivate', { ...ident(), code: $<HTMLInputElement>('code').value.trim().toUpperCase() }),
     'copy-code': () => {

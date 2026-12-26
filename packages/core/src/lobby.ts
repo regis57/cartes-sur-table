@@ -111,6 +111,7 @@ export interface PendingPrivateTable {
   code: string;
   gameId: string;
   seats: number;
+  variants: readonly string[];
   hostId: string;
   entries: LobbyEntry[];
   createdAt: number;
@@ -142,13 +143,13 @@ export class PrivateTables {
     return this.byCode.size;
   }
 
-  create(gameId: string, seats: number, host: LobbyEntry): PendingPrivateTable | null {
+  create(gameId: string, seats: number, host: LobbyEntry, variants: readonly string[] = []): PendingPrivateTable | null {
     this.sweep();
     if (this.byCode.size >= this.maxPending) return null;
     if (this.findByHuman(host.humanId)) return null;
     let code = newInviteCode();
     while (this.byCode.has(code)) code = newInviteCode();
-    const t: PendingPrivateTable = { code, gameId, seats, hostId: host.humanId, entries: [host], createdAt: Date.now() };
+    const t: PendingPrivateTable = { code, gameId, seats, variants, hostId: host.humanId, entries: [host], createdAt: Date.now() };
     this.byCode.set(code, t);
     return t;
   }

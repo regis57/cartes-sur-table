@@ -371,6 +371,8 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
     const nsp: Namespace<ClientToServer, ServerToClient, Record<string, never>, SocketData> = io.of(`/jeu/${game.meta.id}`);
     const defaultSeats = game.def.seatCounts[0] as number;
     const privateTables = new PrivateTables();
+    /** Les variantes demandées, réduites à celles que le jeu connaît : rien d'autre ne passe. */
+    const variantsOf = (v: unknown): string[] => (Array.isArray(v) ? (game.def.variants ?? []).filter((x) => v.includes(x)) : []);
 
     const matchmaking = new Matchmaking(defaultSeats, cfg.matchmakingSeconds, {
       launch: (entries) => launchTable('online', entries, defaultSeats, 'normal'),
@@ -403,7 +405,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
       });
     }
 
-    function launchTable(prefix: 'solo' | 'online' | 'private', entries: LobbyEntry[], seatCount: number, botLevel: BotLevel): void {
+    function launchTable(prefix: 'solo' | 'online' | 'private', entries: LobbyEntry[], seatCount: number, botLevel: BotLevel, variants: readonly string[] = []): void {
       const humans = entries.flatMap((e) => {
         const sock = nsp.sockets.get(e.humanId);
         return sock ? [{ e, sock }] : [];
@@ -425,6 +427,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
       for (const name of botNames) seats.push({ name, avatar: (name.length + seats.length) % AVATAR_COUNT, isBot: true, humanId: null, rejoinKey: null, rejoinDeadline: null, profileId: null });
       const table = new Table(tableId, game.def, seats, outbox(tableId, () => seats), {
         botLevel,
+        variants,
         botThinkMs: cfg.botThinkMs,
         ...(botPool ? { botEngine: botPool } : {}),
         rejoinGraceMs: cfg.rejoinGraceMs,
@@ -481,7 +484,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
       for (const s of pending) {
         const p = privateTables.findByHuman(s.id);
         if (!p) continue;
-        s.emit('privateStatus', { code: p.code, seats: p.seats, isHost: p.hostId === s.id, players: p.entries.map((e) => ({ name: e.name, avatar: e.avatar })) });
+        s.emit('privateStatus', { code: p.code, seats: p.seats, isHost: p.hostId === s.id, variants: [...p.variants], players: p.entries.map((e) => ({ name: e.name, avatar: e.avatar })) });
       }
     }
 
@@ -568,7 +571,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
         const d = isPlainObject(data) ? data : {};
         const level: BotLevel = d['level'] === 'facile' ? 'facile' : 'normal';
         const seatCount = isSmallInt(d['seats'], 2, 9) && game.def.seatCounts.includes(d['seats']) ? d['seats'] : defaultSeats;
-        launchTable('solo', [identity(data)], seatCount, level);
+        launchTable('solo', [identity(data)], seatCount, level, variantsOf(d['variants']));
       });
 
       on('joinQueue', (data) => {
@@ -592,7 +595,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
         if (!free()) return;
         const d = isPlainObject(data) ? data : {};
         const seatCount = isSmallInt(d['seats'], 2, 9) && game.def.seatCounts.includes(d['seats']) ? d['seats'] : defaultSeats;
-        const t = privateTables.create(game.meta.id, seatCount, identity(data));
+        const t = privateTables.create(game.meta.id, seatCount, identity(data), variantsOf(d['variants']));
         if (!t) {
           socket.emit('serverBusy');
           return;
@@ -638,7 +641,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
           if (!privateTables.findByHuman(socket.id)) dissolve([socket.id], code);
           return;
         }
-        launchTable('private', t.entries, t.seats, 'normal');
+        launchTable('private', t.entries, t.seats, 'normal', t.variants);
       });
 
       on('move', (data) => {

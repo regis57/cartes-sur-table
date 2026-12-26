@@ -40,6 +40,8 @@ Les commits portent une adresse `@users.noreply.github.com`.
    que le socle tient pour tous les jeux. Dans un jeu par équipes, ou dès qu'une égalité en
    tête est possible, renvoyer tous les vainqueurs par `matchWinners` (les trois jeux le
    font) : chacun compte la partie gagnée.
+   Le jeu suit la règle officielle ; un usage qui s'en écarte se déclare dans `variants` (textes sous
+   `games.<mon-jeu>.variants.<code>`), éteint par défaut et jamais appliqué en ligne.
    Si le jeu redonne en cours de manche (tout le monde passe), renvoyer vrai dans `isFreshDeal` :
    « Rejouer la donne » en a besoin. Un jeu de levées garde ses plis dans `tricks` et ne les met
    dans la vue qu'une fois la donne finie, sauf le dernier.

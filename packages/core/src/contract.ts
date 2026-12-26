@@ -55,8 +55,17 @@ export interface GameDefinition<S, M, V> {
    */
   readonly timings: { readonly botDelay: number; readonly forcedDelay: number; readonly afkTimeout: number };
 
-  /** Nouvelle manche. `previous` porte ce qui survit d'une manche à l'autre (scores, donneur). */
-  createRound(seats: number, rng: Rng, previous?: S): S;
+  /**
+   * Variantes que l'hôte d'une table peut choisir (facultatif) : codes stables, en minuscules et
+   * tirets. Sans choix, et toujours en partie publique, c'est la règle officielle qui s'applique.
+   */
+  readonly variants?: readonly string[];
+
+  /**
+   * Nouvelle manche. `previous` porte ce qui survit d'une manche à l'autre (scores, donneur,
+   * variantes) ; `variants` n'est donné qu'à la première.
+   */
+  createRound(seats: number, rng: Rng, previous?: S, variants?: readonly string[]): S;
 
   /** Siège qui doit jouer, ou null si la manche est terminée. */
   currentSeat(state: S): number | null;

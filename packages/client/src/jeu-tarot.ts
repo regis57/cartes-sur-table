@@ -94,6 +94,10 @@ function bidName(b: number): string {
   return t(`tarot.bid.${BID_KEYS[b] ?? 'passe'}`);
 }
 
+function misereName(kinds: readonly string[]): string {
+  return t(`tarot.misere.${kinds.length > 1 ? 'double' : kinds[0] ?? 'atout'}`);
+}
+
 function renderTable(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): void {
   const g = view.game;
   const me = ctx.mySeat();
@@ -111,7 +115,7 @@ function renderTable(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): v
     lastTrickKey = '';
   }
 
-  const active = g.phase === 'bidding' ? g.bidTurn : g.phase === 'callKing' || g.phase === 'ecart' ? g.preneur : g.phase === 'play' ? g.current : -1;
+  const active = g.phase === 'bidding' ? g.bidTurn : g.phase === 'callKing' || g.phase === 'ecart' || g.phase === 'chelem' ? g.preneur : g.phase === 'play' ? g.current : -1;
 
   positions.forEach((pos, i) => {
     const abs = (i + me) % n;
@@ -128,6 +132,8 @@ function renderTable(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): v
     if (g.partner === abs) bits.push(t('tarot.role.partenaire'));
     const poignee = g.poignees.find((p) => p.seat === abs);
     if (poignee) bits.push(t('tarot.poignee_badge', { n: poignee.count }));
+    if (g.chelemAnnounced && abs === g.preneur) bits.push(t('tarot.chelem_badge'));
+    if (g.miseres.some((m) => m.seat === abs)) bits.push(t('tarot.misere_badge'));
     const etiquette = zone.querySelector<HTMLElement>('.etiquette') as HTMLElement;
     ctx.seatLabel(etiquette, seat, abs, g.scores[abs] ?? 0, bits.join(' · '), { dealer: abs === g.dealer });
     // Ce que chacun a dit, posé à côté de lui, le temps des enchères.
@@ -317,14 +323,32 @@ function renderCentre(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): 
     choix.append(row);
   } else if (g.phase === 'ecart' && legal.length) {
     choix.append(h('p', 'consigne', t('tarot.ecart_prompt', { n: g.ecartNeeded })));
-  } else if (g.phase === 'play' && g.myPoignee) {
-    const l = legal.find((x) => x.move.type === 'poignee');
-    if (l) {
-      const b = h('button', 'btn btn-laiton', t('tarot.announce_poignee', { n: g.myPoignee.count, bonus: g.myPoignee.bonus }));
+  } else if (g.phase === 'chelem' && legal.length) {
+    choix.append(h('p', 'consigne', t('tarot.chelem_prompt')));
+    const row = h('div', 'boutons');
+    for (const l of legal) {
+      if (l.move.type !== 'chelem') continue;
+      const b = h('button', `btn ${l.move.announce ? 'btn-craie' : 'btn-laiton'}`, t(l.move.announce ? 'tarot.chelem_announce' : 'tarot.chelem_start'));
+      b.type = 'button';
+      // Annoncé par mégarde, un chelem coûterait 200 points : on demande confirmation.
+      const annonce = l.move.announce;
+      b.addEventListener('click', () => {
+        if (!annonce || confirm(t('tarot.chelem_confirm'))) ctx.move(l.key);
+      });
+      row.append(b);
+    }
+    choix.append(row);
+  } else if (g.phase === 'play') {
+    const annonce = (type: 'poignee' | 'misere', texte: string): void => {
+      const l = legal.find((x) => x.move.type === type);
+      if (!l) return;
+      const b = h('button', 'btn btn-laiton', texte);
       b.type = 'button';
       b.addEventListener('click', () => ctx.move(l.key));
       choix.append(b);
-    }
+    };
+    if (g.myPoignee) annonce('poignee', t('tarot.announce_poignee', { n: g.myPoignee.count, bonus: g.myPoignee.bonus }));
+    if (g.myMiseres.length) annonce('misere', t('tarot.announce_misere', { misere: misereName(g.myMiseres) }));
   }
 
   // Compteur de plis et numéro de donne.
@@ -343,6 +367,7 @@ function renderStatus(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): 
   else if (g.phase === 'bidding') txt = g.bidTurn === me ? t('tarot.your_bid') : t('tarot.bid_of', { name: name(g.bidTurn) });
   else if (g.phase === 'callKing') txt = g.preneur === me ? t('tarot.call_prompt') : t('tarot.calling', { name: name(g.preneur) });
   else if (g.phase === 'ecart') txt = g.preneur === me ? t('tarot.ecart_prompt', { n: g.ecartNeeded }) : t('tarot.ecart_of', { name: name(g.preneur) });
+  else if (g.phase === 'chelem') txt = g.preneur === me ? t('tarot.chelem_prompt') : t('tarot.chelem_of', { name: name(g.preneur) });
   else if (g.current === me) txt = t('table.your_turn');
   else txt = t('table.turn_of', { name: name(g.current) });
 
@@ -355,6 +380,8 @@ function renderStatus(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): 
       case 'call': prefix = t('tarot.event.call', { name: name(ev.seat), card: ev.card.t === 'c' ? `${ev.card.value}${ev.card.suit}` : '' }); break;
       case 'ecart-done': prefix = t('tarot.event.ecart_done', { name: name(ev.seat) }); break;
       case 'poignee': prefix = t('tarot.event.poignee', { name: name(ev.seat), n: ev.count, bonus: ev.bonus }); break;
+      case 'chelem': prefix = t('tarot.event.chelem', { name: name(ev.seat) }); break;
+      case 'misere': prefix = t('tarot.event.misere', { name: name(ev.seat), misere: misereName(ev.kinds) }); break;
       case 'partner': prefix = t('tarot.event.partner', { name: name(ev.seat) }); break;
       case 'trick': prefix = t('tarot.event.trick', { name: name(ev.winner) }); break;
     }
@@ -376,8 +403,15 @@ function resultLines(r: DonneResult, names: (s: number) => string): HTMLElement 
   const bonus: string[] = [];
   if (r.petitAuBout !== 0) bonus.push(`${t('tarot.petit_au_bout')} ${r.petitAuBout > 0 ? '+' : ''}${r.petitAuBout}`);
   if (r.poignees !== 0) bonus.push(`${t('tarot.poignees')} ${r.poignees > 0 ? '+' : ''}${r.poignees}`);
+  if (r.chelem !== 0) bonus.push(`${t(r.chelem > 0 ? 'tarot.chelem_made' : r.chelemAnnounced ? 'tarot.chelem_missed' : 'tarot.chelem_defense')} ${r.chelem > 0 ? '+' : ''}${r.chelem}`);
   if (bonus.length) box.append(h('p', '', bonus.join(' · ')));
   box.append(h('p', '', t('tarot.value', { n: r.value })));
+  // Une misère se règle entre joueurs, à part de la valeur de la donne.
+  if (r.miseres.length) {
+    const sieges = [...new Set(r.miseres.map((m) => m.seat))];
+    const liste = sieges.map((s) => `${names(s)} (${misereName(r.miseres.filter((m) => m.seat === s).map((m) => m.kind))})`).join(', ');
+    box.append(h('p', '', t('tarot.misere_line', { liste })));
+  }
   return box;
 }
 
@@ -433,6 +467,7 @@ demarrerSalle<TarotView>({
   id: GAME,
   phrases: PHRASES,
   seatCounts: [4, 5],
+  variants: ['miseres'],
   zoneForSeat,
   renderTable,
   renderRoundEnd,

@@ -47,6 +47,8 @@ export interface Outbox {
 
 export interface TableOptions {
   botLevel?: BotLevel;
+  /** Variantes choisies par l'hôte, parmi celles du jeu. */
+  variants?: readonly string[];
   /** Durées surchargées (tests). */
   timings?: Partial<GameDefinition<unknown, unknown, unknown>['timings']>;
   /** Délai de grâce pour reprendre son siège après une coupure (ms). */
@@ -127,6 +129,7 @@ export class Table<S, M, V> {
   private readonly botRng: Rng;
   private readonly timings: GameDefinition<S, M, V>['timings'];
   private readonly botLevel: BotLevel;
+  private readonly variants: readonly string[];
   private readonly rejoinGraceMs: number;
   private readonly botThinkMs: number;
   private readonly botEngine: BotEngine | null;
@@ -157,6 +160,7 @@ export class Table<S, M, V> {
     this.botRng = seededRng(this.rng.int(0x7fffffff));
     this.timings = { ...def.timings, ...opts.timings };
     this.botLevel = opts.botLevel ?? 'normal';
+    this.variants = (opts.variants ?? []).filter((v) => def.variants?.includes(v));
     this.rejoinGraceMs = opts.rejoinGraceMs ?? 90_000;
     this.botThinkMs = opts.botThinkMs ?? 150;
     this.botEngine = opts.botEngine ?? null;
@@ -165,7 +169,7 @@ export class Table<S, M, V> {
     this.onRoundEnd = opts.onRoundEnd;
     this.onHumanReleased = opts.onHumanReleased;
     this.emoteLimiters = seats.map(() => createRateLimiter({ capacity: 3, refillPerSec: 0.4 }));
-    this.state = def.createRound(seats.length, this.rng);
+    this.state = def.createRound(seats.length, this.rng, undefined, this.variants);
     this.dealt = this.state;
   }
 
@@ -385,7 +389,7 @@ export class Table<S, M, V> {
     this.round = 1;
     this.rounds = [];
     this.phase = 'playing';
-    this.state = this.def.createRound(this.seats.length, this.rng);
+    this.state = this.def.createRound(this.seats.length, this.rng, undefined, this.variants);
     this.dealt = this.state;
     this.official = null;
     this.out.toAll('tableStarted', { tableId: this.id });

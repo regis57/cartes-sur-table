@@ -41,6 +41,13 @@ function playing(seats: number, hands: string[], extra: Partial<TarotState> = {}
   });
 }
 
+/** Son écart fait (ou le chien resté fermé), le preneur lance le jeu sans annoncer de chelem. */
+function lancer(s: TarotState): TarotState {
+  assert.equal(s.phase, 'chelem', 'le preneur lance le jeu, ou annonce le chelem');
+  assert.equal(def.currentSeat(s), s.preneur);
+  return applyMove(s, s.preneur, { type: 'chelem', announce: false }, seededRng(0));
+}
+
 /** Joue toute une partie avec le bot du jeu ; vérifie les invariants à chaque coup. */
 function playMatch(seats: number, rng: Rng): { state: TarotState; moves: number; redeals: number } {
   let state = createRound(seats, rng);
@@ -160,7 +167,8 @@ test('Garde Sans et Garde Contre : le chien reste fermé, personne ne le voit, p
     let s = createRound(4, seededRng(11));
     s = applyMove(s, s.bidTurn, { type: 'bid', bid }, seededRng(0));
     for (let i = 0; i < 3; i++) s = applyMove(s, s.bidTurn, { type: 'bid', bid: 0 }, seededRng(0));
-    assert.equal(s.phase, 'play', 'on joue directement, sans phase d\'écart');
+    s = lancer(s);
+    assert.equal(s.phase, 'play', 'on joue sans phase d\'écart');
     assert.equal(s.hands[s.preneur]?.length, 18, 'le preneur ne prend pas le chien');
     assert.equal(s.chien.length, 6);
     for (let seat = 0; seat < 4; seat++) {
@@ -198,7 +206,7 @@ test('Petit sec : la donne est annulée et redonnée ; les atouts écartés sont
   // Un preneur qui n'a que des Rois, des bouts et des atouts doit écarter de l'atout : montré à tous ensuite.
   let e = playing(4, ['R♠ R♥ R♣ R♦ A1 A21 EXC A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 A15 A16 A17 A18 2♠ 3♠', '4♠ 5♠', '6♠ 7♠', '8♠ 9♠'], { phase: 'ecart', bestBid: 1, chienSize: 6, ecart: [] });
   for (const k of ['2♠', '3♠', 'A2', 'A3', 'A4', 'A5']) e = applyMove(e, 0, { type: 'discard', card: c(k) }, seededRng(0));
-  assert.equal(e.phase, 'play');
+  e = lancer(e);
   assert.deepEqual(view(e, 2).ecartAtouts.map(cardKey).sort(), ['A2', 'A3', 'A4', 'A5'], 'les atouts de l\'écart se voient de la défense');
   assert.equal(view(e, 2).ecart, null, 'le reste de l\'écart, non');
 });
@@ -226,7 +234,7 @@ test("L'écart : ni Roi ni bout ; de l'atout seulement faute d'autre carte ; une
     const m = legalMoves(s, taker)[0] as Move;
     s = applyMove(s, taker, m, seededRng(0));
   }
-  assert.equal(s.phase, 'play');
+  s = lancer(s);
   assert.equal(s.ecart.length, 6);
   assert.equal(s.hands[taker]?.length, 18);
   assert.equal(s.current, (s.dealer + 1) % 4, 'l\'entame revient au joueur après le donneur');
@@ -295,7 +303,7 @@ test('Décompte : objectifs selon les bouts, Petit au bout, poignée, répartiti
   // Un dernier pli construit pour que l'attaque (siège 0, Garde) finisse avec des points connus.
   const make = (seats: number, bestBid: 1 | 2 | 3 | 4 | 5, wonAttack: string, wonDef: string, lastTrick: { seat: number; card: Card }[], winner: number, poignees: { seat: number; count: number; bonus: number; cards: Card[] }[] = [], pile = ''): TarotState => {
     const hands = Array.from({ length: seats }, () => '');
-    const base = playing(seats, hands, { bestBid, totalTricks: 1, tricksPlayed: 0, chienSize: seats === 5 ? 3 : 6 });
+    const base = playing(seats, hands, { bestBid, totalTricks: 18, tricksPlayed: 17, chienSize: seats === 5 ? 3 : 6 });
     const won = base.won.map(() => [] as Card[]);
     won[0] = cards(wonAttack);
     won[seats - 1] = cards(wonDef);
@@ -444,6 +452,7 @@ test('Déterminisation : un monde cohérent, qui respecte ce que le siège sait 
   s = applyMove(s, taker, { type: 'bid', bid: 1 }, rng);
   for (let i = 0; i < 3; i++) s = applyMove(s, s.bidTurn, { type: 'bid', bid: 0 }, rng);
   for (let i = 0; i < 6; i++) s = applyMove(s, taker, legalMoves(s, taker)[0] as Move, rng);
+  s = lancer(s);
   // Quelques plis au bot.
   for (let i = 0; i < 12; i++) {
     const seat = s.current;
@@ -513,7 +522,7 @@ test('Le bot ne triche pas : il décide avec la vue, pas avec l\'état', () => {
 function lastTrick(seats: number, bestBid: 1 | 2 | 3, wonAttack: string, trick: [number, string][], extra: Partial<TarotState> = {}): TarotState {
   const hands = Array.from({ length: seats }, () => [] as Card[]);
   for (const [seat, key] of trick) (hands[seat] as Card[]).push(c(key));
-  const base = playing(seats, hands.map(() => ''), { bestBid, totalTricks: 1, tricksPlayed: 0, chienSize: seats === 5 ? 3 : 6 });
+  const base = playing(seats, hands.map(() => ''), { bestBid, totalTricks: 18, tricksPlayed: 17, chienSize: seats === 5 ? 3 : 6 });
   const won = base.won.map(() => [] as Card[]);
   won[0] = cards(wonAttack);
   return withState(base, { hands, won, ecart: [], chien: [], current: trick[0]![0], leadSeat: trick[0]![0], lastEvent: null, excuseInfo: null, ...extra });

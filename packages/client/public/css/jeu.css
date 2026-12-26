@@ -176,6 +176,14 @@ body.jeu { overflow-x: hidden; }
 .mini.rouge { color: var(--carte-rouge); }
 .gagnant { color: var(--laiton); font-family: var(--police-titre); font-size: 1.4rem; }
 
+/* Une variante à cocher dans le salon : toute la ligne se touche, la case est grande. */
+.variante {
+  flex: 1 1 100%; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 10px 14px; cursor: pointer;
+  background: var(--champ-fond); color: var(--champ-texte, var(--texte)); border: 1px solid var(--panneau-bord); border-radius: 8px;
+}
+.variante input { flex: none; width: 26px; height: 26px; accent-color: var(--laiton); }
+.variante small { display: block; }
+
 /* Onglets du bilan : Résultat, Plis. L'onglet choisi se distingue par un fond plein et un trait. */
 .onglets { display: flex; gap: 8px; margin: 0 0 14px; border-bottom: 2px solid var(--panneau-bord); }
 .onglet {

@@ -22,11 +22,11 @@ export interface Identity {
 
 /** Client → serveur. Le serveur ne fait confiance à aucun de ces champs. */
 export interface ClientToServer {
-  solo: (data: Identity & { level?: 'facile' | 'normal'; seats?: number }) => void;
+  solo: (data: Identity & { level?: 'facile' | 'normal'; seats?: number; variants?: string[] }) => void;
   joinQueue: (data: Identity) => void;
   leaveQueue: () => void;
   forceStart: () => void;
-  createPrivate: (data: Identity & { seats?: number }) => void;
+  createPrivate: (data: Identity & { seats?: number; variants?: string[] }) => void;
   joinPrivate: (data: Identity & { code: string }) => void;
   leavePrivate: () => void;
   startPrivate: () => void;
@@ -70,7 +70,7 @@ export interface ServerToClient<V = unknown> {
   seatTaken: (data: { tableId: string }) => void;
   seat: (data: { tableId: string; seat: number; rejoinKey: string | null }) => void;
   queueStatus: (data: { players: { name: string; avatar: number }[]; countdown: number }) => void;
-  privateStatus: (data: { code: string; seats: number; isHost: boolean; players: { name: string; avatar: number }[] }) => void;
+  privateStatus: (data: { code: string; seats: number; isHost: boolean; variants: string[]; players: { name: string; avatar: number }[] }) => void;
   privateDissolved: (data: { code: string }) => void;
   serverBusy: () => void;
   achievements: (data: { codes: string[] }) => void;

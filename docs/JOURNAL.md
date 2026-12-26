@@ -6,6 +6,24 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.11.0"></a>
+## 0.11.0 — 26 décembre 2026
+
+**Au tarot, on peut annoncer et réussir un chelem ; les misères arrivent en variante, à cocher.**
+
+Ajouté
+- **Chelem** (faire tous les plis), selon le règlement de la Fédération : +400 points annoncé et réussi, +200 réussi sans annonce, −200 annoncé et manqué ; si c'est la défense qui fait tous les plis, chaque défenseur reçoit 200 points. Ces primes ne sont pas multipliées par le contrat.
+  - L'annonce donne l'entame au preneur, quel que soit le donneur.
+  - Au dernier pli d'un chelem, l'Excuse remporte le pli ; le Petit mené à l'avant-dernier pli compte alors comme au bout.
+  - Son écart posé, le preneur choisit « Commencer » ou « Annoncer le chelem ». La question se pose à chaque donne : ne la poser qu'aux belles mains les trahirait aux autres joueurs. L'annonce demande confirmation, un appui par mégarde coûterait 200 points.
+  - Un succès « Chelem », et la mention sur la feuille de marque. Les bots savent l'annoncer, avec une main presque imperdable, et gardent alors l'Excuse pour la fin.
+- **Misères, en variante** : avant sa première carte, une misère d'atout (ni atout, ni Excuse) ou de têtes (ni figure, ni bout) rapporte 10 points de chacun des autres joueurs, quel que soit le camp. Elles ne sont pas au règlement de la Fédération et les usages diffèrent d'une table à l'autre : il faut donc cocher « Avec les misères » avant de jouer seul ou d'ouvrir une table entre amis. Les parties en ligne ne les appliquent jamais, et les invités d'une table sont prévenus avant le lancement.
+
+Corrigé
+- **Bilan sur téléphone** : la boîte s'ouvre sur son titre, au lieu de défiler d'office jusqu'au bouton du bas.
+
+---
+
 <a name="v0.10.0"></a>
 ## 0.10.0 — 26 décembre 2026
 
