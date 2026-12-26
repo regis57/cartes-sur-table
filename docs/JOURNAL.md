@@ -6,6 +6,17 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.11.1"></a>
+## 0.11.1 — 26 décembre 2026
+
+**Tarot à cinq : le nom du joueur en haut à droite n'est plus couvert par les boutons.**
+
+Corrigé
+- **Tarot à cinq**, sur téléphone couché, tablette et ordinateur : les boutons du coin (thème, menu) mordaient sur l'étiquette du siège en haut à droite. Les deux sièges du haut se rapprochent du milieu, à égale distance.
+- **Un test échouait au hasard**, environ une fois sur quarante, et pouvait bloquer une mise à jour sans raison. Il remplaçait l'état d'une table pendant qu'un coup forcé attendait encore son tour, et ce coup se jouait dans l'état remplacé. Le jeu lui-même n'a jamais eu ce défaut : seul un test change l'état d'une table par en dessous.
+
+---
+
 <a name="v0.11.0"></a>
 ## 0.11.0 — 26 décembre 2026
 

@@ -138,6 +138,15 @@
   .cartes-rangee.petite { --carte-l: calc(var(--carte-l-base) * 0.45); --carte-h: calc(var(--carte-h-base) * 0.45); }
 }
 
+/* À cinq, l'étiquette du haut à droite passait sous les boutons du coin (thème, menu), qui
+   couvraient le nom. Les deux sièges du haut se rapprochent donc du milieu, à égale distance.
+   Pas sur un téléphone debout, où les boutons sont au-dessus ; ni sur un écran large, où la table,
+   centrée, reste loin des coins. */
+@media (min-width: 521px) and (max-width: 1320px) {
+  .table-jeu-grille.cinq .siege.haut-gauche { margin-left: 112px; }
+  .table-jeu-grille.cinq .siege.haut-droite { margin-right: 112px; }
+}
+
 /* Téléphone couché : le pli s'aplatit encore, le chien tient sur une ligne discrète. */
 @media (orientation: landscape) and (max-height: 520px) {
   /* Le temps d'annoncer une poignée ou une misère, le compteur de plis laisse sa ligne au bouton. */
