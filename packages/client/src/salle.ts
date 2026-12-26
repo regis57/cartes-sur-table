@@ -45,6 +45,12 @@ export interface SalleContext<V> {
   readonly seatAnnounce: (label: HTMLElement, texte: string | null) => void;
 }
 
+/** Un pli à revoir : qui a posé quoi, dans l'ordre, et qui l'emporte. */
+export interface PliARevoir {
+  readonly cartes: readonly { readonly seat: number; readonly el: HTMLElement }[];
+  readonly gagnant: number;
+}
+
 export interface SalleJeu<V> {
   readonly id: string;
   readonly phrases: readonly string[];
@@ -62,6 +68,13 @@ export interface SalleJeu<V> {
    * pli au centre (sans cela, il s'ouvre par-dessus et la dernière carte n'est jamais vue).
    */
   readonly pauseAvantBilan?: boolean;
+  /**
+   * Les plis à revoir (facultatif, pour un jeu de levées) : tous une fois la donne finie, dans
+   * l'onglet « Plis » du bilan ; le dernier seulement en cours de donne, depuis le menu.
+   */
+  plis?(view: SeatView<V>): readonly PliARevoir[];
+  /** Ce qui était caché et qu'on retourne à la fin (l'écart, le chien), sous les plis. */
+  pileFinale?(view: SeatView<V>): { readonly titre: string; readonly cartes: readonly HTMLElement[] } | null;
   /** Boîtes de dialogue propres au jeu, fermées quand la partie est interrompue. */
   readonly dialogs?: readonly string[];
   /** Clé i18n du bandeau quand le socle joue un coup forcé pour la personne. */
@@ -211,6 +224,45 @@ function boutons(defs: readonly (readonly [string, string, 'laiton' | 'craie' | 
   return box;
 }
 
+/**
+ * Des onglets, au clavier comme au doigt (flèches gauche et droite entre eux). L'onglet choisi se
+ * reconnaît à son fond plein et à son trait, pas à la seule couleur.
+ */
+function buildOnglets(defs: readonly (readonly [string, string, HTMLElement])[]): HTMLElement {
+  const barre = h('div', 'onglets');
+  barre.id = 'manche-onglets';
+  barre.setAttribute('role', 'tablist');
+  for (const [nom, key, panneau] of defs) {
+    const b = h('button', 'onglet', t(key));
+    b.type = 'button';
+    b.id = `onglet-${nom}`;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-controls', panneau.id);
+    panneau.setAttribute('role', 'tabpanel');
+    panneau.setAttribute('aria-labelledby', b.id);
+    b.addEventListener('click', () => choisirOnglet(nom));
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const i = defs.findIndex(([n]) => n === nom) + (e.key === 'ArrowRight' ? 1 : -1);
+      const suivant = defs[(i + defs.length) % defs.length];
+      if (!suivant) return;
+      choisirOnglet(suivant[0]);
+      $(`onglet-${suivant[0]}`).focus();
+    });
+    barre.append(b);
+  }
+  return barre;
+}
+
+function choisirOnglet(nom: string): void {
+  for (const b of $('manche-onglets').querySelectorAll<HTMLElement>('[role="tab"]')) {
+    const actif = b.id === `onglet-${nom}`;
+    b.setAttribute('aria-selected', String(actif));
+    b.tabIndex = actif ? 0 : -1;
+    (actif ? show : hide)($(b.getAttribute('aria-controls') ?? ''));
+  }
+}
+
 /** Les boîtes de dialogue communes à tous les jeux : menu, règles, réactions, bilan, information. */
 function buildDialogs(jeu: SalleJeu<unknown>): void {
   const dlg = (id: string, ...children: Node[]): HTMLDialogElement => {
@@ -220,11 +272,15 @@ function buildDialogs(jeu: SalleJeu<unknown>): void {
     document.body.append(d);
     return d;
   };
-  dlg('dlg-menu', h('h2', '', t('table.menu')), boutons([['close-menu', 'table.resume', 'craie'], ['scoresheet', 'table.scoresheet', 'craie'], ['rules', 'lobby.rules', 'craie'], ['theme', 'table.theme', 'craie'], ['quit', 'table.quit', 'rouge']]));
+  dlg('dlg-menu', h('h2', '', t('table.menu')), boutons([['close-menu', 'table.resume', 'craie'], ['last-trick', 'table.last_trick', 'craie'], ['scoresheet', 'table.scoresheet', 'craie'], ['rules', 'lobby.rules', 'craie'], ['theme', 'table.theme', 'craie'], ['stop-replay', 'table.stop_replay', 'craie'], ['quit', 'table.quit', 'rouge']]));
 
   const marque = h('div', 'marque');
   marque.id = 'marque-tableau';
   dlg('dlg-marque', h('h2', '', t('table.scoresheet_title')), marque, boutons([['close-scoresheet', 'site.close', 'craie']]));
+
+  const dernier = h('div', 'plis-revus');
+  dernier.id = 'dernier-pli';
+  dlg('dlg-dernier-pli', h('h2', '', t('table.last_trick')), dernier, boutons([['close-last-trick', 'site.close', 'craie']]));
 
   const btnTheme = document.querySelector<HTMLButtonElement>('[data-action="theme"]');
   if (btnTheme) btnTheme.textContent = t(currentTheme() === 'dark' ? 'table.theme_light' : 'table.theme_dark');
@@ -251,15 +307,19 @@ function buildDialogs(jeu: SalleJeu<unknown>): void {
   sous.id = 'manche-sous';
   const tableau = h('div');
   tableau.id = 'manche-tableau';
-  const bm = boutons([['next-round', 'table.next_round', 'laiton'], ['restart', 'table.play_again', 'laiton']]);
+  const plis = h('div', 'plis-revus');
+  plis.id = 'manche-plis';
+  const onglets = buildOnglets([['resultat', 'table.tab_result', tableau], ['plis', 'table.tab_tricks', plis]]);
+  const bm = boutons([['next-round', 'table.next_round', 'laiton'], ['restart', 'table.play_again', 'laiton'], ['replay', 'table.replay', 'craie']]);
   (bm.querySelector('[data-action="next-round"]') as HTMLElement).id = 'btn-manche';
   const rejouer = bm.querySelector('[data-action="restart"]') as HTMLElement;
   rejouer.id = 'btn-rejouer';
   rejouer.hidden = true;
+  (bm.querySelector('[data-action="replay"]') as HTMLElement).id = 'btn-refaire';
   const home = h('a', 'btn btn-craie', t('site.back_home'));
   home.href = '/';
   bm.append(home);
-  dlg('dlg-manche', titre, sous, tableau, bm);
+  dlg('dlg-manche', titre, sous, onglets, tableau, plis, bm);
 
   const info = h('p');
   info.id = 'info-texte';
@@ -271,6 +331,12 @@ function buildDialogs(jeu: SalleJeu<unknown>): void {
   home2.href = '/';
   bi.append(home2);
   dlg('dlg-info', info, bi);
+
+  // Rappel discret, tant qu'on rejoue une donne : ce qui se passe ne compte pas.
+  const bandeau = h('div', 'rejouee-bandeau', t('table.replay_banner'));
+  bandeau.id = 'rejouee-bandeau';
+  bandeau.hidden = true;
+  document.querySelector('#table .centre')?.prepend(bandeau);
 }
 
 export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
@@ -352,6 +418,8 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
     if (!view) return;
     hide($('lobby'));
     show($('table'));
+    document.body.classList.toggle('donne-rejouee', view.replay);
+    ($('rejouee-bandeau') as HTMLElement).hidden = !view.replay;
     jeu.renderTable(view, ctx);
   };
 
@@ -359,8 +427,27 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
   const tg = (key: string, params: Record<string, string | number> = {}): string =>
     (has(`games.${jeu.id}.ui.${key}`) ? t(`games.${jeu.id}.ui.${key}`, params) : t(`table.${key}`, params));
 
+  /** Remplit `box` avec des plis : un titre (numéro, vainqueur), puis la carte de chacun. */
+  const renderPlis = (box: HTMLElement, v: SeatView<V>, plis: readonly PliARevoir[], premier: number): void => {
+    box.textContent = '';
+    const liste = h('ol', 'sans');
+    plis.forEach((p, i) => {
+      const li = h('li', 'pli-revu');
+      li.append(h('b', 'pli-titre', t('table.trick_won', { n: premier + i, name: v.seats[p.gagnant]?.name ?? '' })));
+      const rangee = h('div', 'pli-cartes');
+      for (const c of p.cartes) {
+        const cellule = h('div', `pli-case${c.seat === p.gagnant ? ' remporte' : ''}`);
+        cellule.append(h('span', 'pli-nom', v.seats[c.seat]?.name ?? ''), c.el);
+        rangee.append(cellule);
+      }
+      li.append(rangee);
+      liste.append(li);
+    });
+    box.append(liste);
+  };
+
   const renderRoundEnd = (data: RoundEndPayload): void => {
-    $('manche-titre').textContent = data.matchOver ? t('table.match_end') : tg('round_end');
+    $('manche-titre').textContent = data.replay ? tg('replay_end') : data.matchOver ? t('table.match_end') : tg('round_end');
     const winnerName = data.summary.roundWinner !== null ? data.seats[data.summary.roundWinner]?.name ?? '' : '';
     const box = $('manche-tableau');
     box.textContent = '';
@@ -370,9 +457,34 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
       // sous-titre propre au jeu, qui parle de la donne, céderait ici la place qui revient à la partie.
       ? (data.winners.length > 1 ? t('table.match_winners', { names: data.winners.map((w) => data.seats[w]?.name ?? '').join(' & ') }) : t('table.match_winner', { name: data.seats[data.winner]?.name ?? '' }))
       : custom ?? (winnerName ? tg('round_won_by', { name: winnerName }) : tg('round_no_winner'));
+    if (data.replay) {
+      const signe = (n: number): string => `${n > 0 ? '+' : ''}${n}`;
+      $('manche-sous').textContent = t('table.replay_compare', {
+        avant: signe(data.replay.firstPoints[mySeat] ?? 0),
+        apres: signe(data.summary.perSeat[mySeat]?.roundPoints ?? 0),
+      });
+    }
+    // L'onglet des plis : la vue de fin de donne, arrivée juste avant, les contient tous.
+    const plis = view && jeu.plis ? jeu.plis(view) : [];
+    (plis.length ? show : hide)($('manche-onglets'));
+    if (view && plis.length) {
+      const boite = $('manche-plis');
+      renderPlis(boite, view, plis, 1);
+      const pile = jeu.pileFinale?.(view);
+      if (pile) {
+        const rangee = h('div', 'pli-cartes');
+        rangee.append(...pile.cartes);
+        boite.append(h('b', 'pli-titre', pile.titre), rangee);
+      }
+    }
+    choisirOnglet('resultat');
+    // Après une donne rejouée, la partie peut déjà être finie : la vue le dit, pas l'annonce.
+    const finie = data.replay ? view?.phase === 'matchEnd' : data.matchOver;
     $('btn-manche').textContent = tg('next_round');
-    (data.matchOver ? hide : show)($('btn-manche'));
-    (data.matchOver ? show : hide)($('btn-rejouer'));
+    (finie ? hide : show)($('btn-manche'));
+    (finie ? show : hide)($('btn-rejouer'));
+    $('btn-refaire').textContent = tg('replay');
+    (view?.canReplay ? show : hide)($('btn-refaire'));
     if (!jeu.pauseAvantBilan) {
       openDialog('dlg-manche');
       return;
@@ -446,7 +558,7 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
   const info = (text: string, canRejoin: boolean): void => {
     $('info-texte').textContent = text;
     (canRejoin ? show : hide)($('btn-reprendre'));
-    for (const id of ['dlg-manche', 'dlg-emojis', 'dlg-phrases', 'dlg-menu', 'dlg-regles', 'dlg-marque', ...(jeu.dialogs ?? [])]) closeDialog(id);
+    for (const id of ['dlg-manche', 'dlg-emojis', 'dlg-phrases', 'dlg-menu', 'dlg-regles', 'dlg-marque', 'dlg-dernier-pli', ...(jeu.dialogs ?? [])]) closeDialog(id);
     openDialog('dlg-info');
   };
 
@@ -646,7 +758,30 @@ export async function demarrerSalle<V>(jeu: SalleJeu<V>): Promise<void> {
       if (b) b.textContent = t(suivant === 'dark' ? 'table.theme_light' : 'table.theme_dark');
     },
     'close-rules': () => closeDialog('dlg-regles'),
-    'menu': () => openDialog('dlg-menu'),
+    'menu': () => {
+      const enJeu = view?.phase === 'playing';
+      (enJeu && view && jeu.plis?.(view).length ? show : hide)(document.querySelector('[data-action="last-trick"]') as HTMLElement);
+      (enJeu && view?.replay ? show : hide)(document.querySelector('[data-action="stop-replay"]') as HTMLElement);
+      openDialog('dlg-menu');
+    },
+    'last-trick': () => {
+      closeDialog('dlg-menu');
+      const plis = view ? jeu.plis?.(view) ?? [] : [];
+      const dernier = plis[plis.length - 1];
+      if (!view || !dernier) return;
+      const numero = (view.game as { tricksPlayed?: number }).tricksPlayed ?? plis.length;
+      renderPlis($('dernier-pli'), view, [dernier], numero);
+      openDialog('dlg-dernier-pli');
+    },
+    'close-last-trick': () => closeDialog('dlg-dernier-pli'),
+    'replay': () => {
+      closeDialog('dlg-manche');
+      if (tableId) socket.emit('replay', { tableId });
+    },
+    'stop-replay': () => {
+      closeDialog('dlg-menu');
+      if (tableId) socket.emit('stopReplay', { tableId });
+    },
     'close-menu': () => closeDialog('dlg-menu'),
     'quit': () => {
       if (!tableId || !confirm(t('table.quit_confirm'))) return;

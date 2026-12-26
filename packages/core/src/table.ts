@@ -8,6 +8,7 @@ import type { BotLevel, GameDefinition, RoundSummary } from './contract.ts';
 import { chooseBotMove, simpleMove, type BotEngine } from './bot.ts';
 import { cryptoRng, seededRng, type Rng } from './rng.ts';
 import { createRateLimiter } from './security.ts';
+import type { RoundEndPayload } from './protocol.ts';
 
 /**
  * Une table : des sièges, un jeu, une partie en cours. Indépendante du réseau : elle
@@ -98,7 +99,18 @@ export interface SeatView<V> {
   round: number;
   /** Les manches terminées de la partie en cours, tenues par le socle. */
   rounds: RoundRecord[];
+  /** La donne en cours est rejouée pour s'exercer : elle ne compte pas. */
+  replay: boolean;
+  /** La donne finie peut être rejouée (un seul humain à la table). */
+  canReplay: boolean;
   game: V;
+}
+
+/** La vraie partie, mise de côté pendant qu'on rejoue une donne. */
+interface Official<S> {
+  readonly state: S;
+  readonly phase: 'roundEnd' | 'matchEnd';
+  readonly payload: RoundEndPayload;
 }
 
 export class Table<S, M, V> {
@@ -120,6 +132,13 @@ export class Table<S, M, V> {
   private readonly botEngine: BotEngine | null;
   /** L'état pour lequel un bot est en train de calculer, pour ne pas lancer deux fois le même calcul. */
   private botInFlight: S | null = null;
+  /** La distribution de la donne en cours, pour pouvoir la rejouer. */
+  private dealt: S;
+  /** La partie officielle, le temps d'une donne rejouée ; null le reste du temps. */
+  private official: Official<S> | null = null;
+  private lastEnd: RoundEndPayload | null = null;
+  /** Le bilan affiché en ce moment, à renvoyer à qui revient (page rechargée, réseau perdu). */
+  private shownEnd: RoundEndPayload | null = null;
   private readonly idleEndMs: number;
   private readonly emoteLimiters: (() => boolean)[];
   private readonly onDestroy: TableOptions['onDestroy'];
@@ -147,6 +166,7 @@ export class Table<S, M, V> {
     this.onHumanReleased = opts.onHumanReleased;
     this.emoteLimiters = seats.map(() => createRateLimiter({ capacity: 3, refillPerSec: 0.4 }));
     this.state = def.createRound(seats.length, this.rng);
+    this.dealt = this.state;
   }
 
   // ---------- cycle de vie ----------
@@ -190,7 +210,17 @@ export class Table<S, M, V> {
   }
 
   viewFor(seat: number): SeatView<V> {
-    return { tableId: this.id, seat, seats: this.publicSeats(), phase: this.phase, round: this.round, rounds: this.rounds, game: this.def.view(this.state, seat) };
+    return { tableId: this.id, seat, seats: this.publicSeats(), phase: this.phase, round: this.round, rounds: this.rounds, replay: this.official !== null, canReplay: this.canReplay, game: this.def.view(this.state, seat) };
+  }
+
+  /**
+   * Rejouer n'est offert qu'à une personne seule face aux bots : à plusieurs, l'un imposerait
+   * aux autres une donne dont chacun connaît déjà les cartes.
+   */
+  private get canReplay(): boolean {
+    const now = Date.now();
+    const attendus = this.seats.filter((s) => !s.isBot || (s.rejoinDeadline !== null && s.rejoinDeadline > now));
+    return (this.phase === 'roundEnd' || this.phase === 'matchEnd') && attendus.length === 1;
   }
 
   broadcastViews(): void {
@@ -217,6 +247,12 @@ export class Table<S, M, V> {
   private apply(seat: number, move: M): void {
     this.clearTimers();
     this.state = this.def.applyMove(this.state, seat, move, this.rng);
+    if (this.def.isFreshDeal?.(this.state)) {
+      // Personne n'a pris : la donne qui comptera est la nouvelle. En rejouant, au contraire,
+      // on remet les mêmes cartes : c'est cette donne-là qu'on a demandé à revoir.
+      if (this.official) this.state = this.dealt;
+      else this.dealt = this.state;
+    }
     if (this.def.isRoundOver(this.state)) {
       this.endRound();
       return;
@@ -226,6 +262,10 @@ export class Table<S, M, V> {
   }
 
   private endRound(): void {
+    if (this.official) {
+      this.endReplay(this.official);
+      return;
+    }
     const summary: RoundSummary = this.def.roundSummary(this.state);
     this.rounds = [...this.rounds, {
       round: this.round,
@@ -242,18 +282,81 @@ export class Table<S, M, V> {
       s.isBot ? [] : this.def.achievements(this.state, i, { matchOver, wonMatch: winners.includes(i), rounds: this.round }),
     );
     this.broadcastViews();
-    this.out.toAll('roundEnd', { tableId: this.id, round: this.round, summary, seats: this.publicSeats(), matchOver, winner, winners, achievements });
+    this.lastEnd = { tableId: this.id, round: this.round, summary, seats: this.publicSeats(), matchOver, winner, winners, achievements };
+    this.showEnd(this.lastEnd);
     this.onRoundEnd?.({ tableId: this.id, round: this.round, matchOver, winner, winners, achievements, seats: this.seats });
     // Une table sans humain ne doit pas tourner à vide.
     if (!this.anyoneExpected) {
       this.destroy();
       return;
     }
-    // Au bilan, plus aucune minuterie ne court : un onglet oublié garderait la table (et sa
-    // place parmi celles que le serveur accepte) indéfiniment. Personne ne relance : on ferme.
+    this.scheduleIdleEnd();
+  }
+
+  private showEnd(payload: RoundEndPayload): void {
+    this.shownEnd = payload;
+    this.out.toAll('roundEnd', payload);
+  }
+
+  /** Au bilan, plus aucune minuterie ne court : un onglet oublié garderait la table (et sa
+   *  place parmi celles que le serveur accepte) indéfiniment. Personne ne relance : on ferme. */
+  private scheduleIdleEnd(): void {
     this.schedule(this.idleEndMs, () => {
       if (this.phase === 'roundEnd' || this.phase === 'matchEnd') this.destroy();
     });
+  }
+
+  /**
+   * Fin d'une donne rejouée : on montre son bilan, mais rien ne s'inscrit, ni à la marque, ni
+   * aux statistiques, ni aux succès (il suffirait sinon de rejouer une bonne main pour les avoir
+   * tous). Les totaux affichés sont ceux de la vraie partie.
+   */
+  private endReplay(official: Official<S>): void {
+    const summary = this.def.roundSummary(this.state);
+    const totals = this.def.scores(official.state);
+    this.phase = official.phase;
+    this.broadcastViews();
+    const payload: RoundEndPayload = {
+      tableId: this.id, round: this.round, seats: this.publicSeats(), matchOver: false, winner: null, winners: [],
+      summary: { ...summary, perSeat: summary.perSeat.map((p, i) => ({ ...p, total: totals[i] ?? p.total })) },
+      achievements: this.seats.map(() => []),
+      replay: { firstPoints: official.payload.summary.perSeat.map((p) => p.roundPoints) },
+    };
+    this.showEnd(payload);
+    if (!this.anyoneExpected) {
+      this.destroy();
+      return;
+    }
+    this.scheduleIdleEnd();
+  }
+
+  /** Rejouer la donne qui vient de finir (ou la rejouer encore), avec les mêmes cartes. */
+  replayRound(seat: number): boolean {
+    const s = this.seats[seat];
+    if (!s || s.isBot || !this.canReplay || !this.lastEnd) return false;
+    if (this.phase !== 'roundEnd' && this.phase !== 'matchEnd') return false;
+    this.clearTimers();
+    this.official ??= { state: this.state, phase: this.phase, payload: this.lastEnd };
+    this.state = this.dealt;
+    this.phase = 'playing';
+    this.broadcastViews();
+    this.scheduleTurn();
+    return true;
+  }
+
+  /** Arrêter une donne rejouée avant la fin : retour au bilan de la vraie. */
+  stopReplay(seat: number): boolean {
+    const s = this.seats[seat];
+    if (!s || s.isBot || !this.official || this.phase !== 'playing') return false;
+    this.clearTimers();
+    const { state, phase, payload } = this.official;
+    this.official = null;
+    this.state = state;
+    this.phase = phase;
+    this.broadcastViews();
+    this.showEnd({ ...payload, seats: this.publicSeats(), achievements: this.seats.map(() => []) });
+    this.scheduleIdleEnd();
+    return true;
   }
 
   /** Manche suivante, à la demande d'un humain de la table. */
@@ -264,7 +367,10 @@ export class Table<S, M, V> {
     this.clearTimers();
     this.round += 1;
     this.phase = 'playing';
-    this.state = this.def.createRound(this.seats.length, this.rng, this.state);
+    // Après une donne rejouée, la partie reprend là où elle en était vraiment.
+    this.state = this.def.createRound(this.seats.length, this.rng, this.official?.state ?? this.state);
+    this.dealt = this.state;
+    this.official = null;
     this.broadcastViews();
     this.scheduleTurn();
     return true;
@@ -280,6 +386,8 @@ export class Table<S, M, V> {
     this.rounds = [];
     this.phase = 'playing';
     this.state = this.def.createRound(this.seats.length, this.rng);
+    this.dealt = this.state;
+    this.official = null;
     this.out.toAll('tableStarted', { tableId: this.id });
     this.broadcastViews();
     this.scheduleTurn();
@@ -456,6 +564,10 @@ export class Table<S, M, V> {
       // Son tour, ou une table que les bots avaient mise en pause : on relance.
       this.clearTimers();
       this.scheduleTurn();
+    } else if ((this.phase === 'roundEnd' || this.phase === 'matchEnd') && this.shownEnd) {
+      // Sans ce rappel, qui recharge la page pendant le bilan se retrouve devant une table
+      // finie, sans bouton pour continuer. Les succès ont déjà été annoncés.
+      this.out.toSeat(idx, 'roundEnd', { ...this.shownEnd, achievements: this.seats.map(() => []) });
     }
     return idx;
   }

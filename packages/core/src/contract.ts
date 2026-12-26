@@ -76,6 +76,13 @@ export interface GameDefinition<S, M, V> {
   /** Clé stable d'un coup, pour les statistiques des bots et les journaux. */
   moveKey(move: M): string;
 
+  /**
+   * Vrai si l'état est une distribution toute fraîche, avant le premier choix (facultatif).
+   * `createRound` suffit à la plupart des jeux ; un jeu qui redonne en cours de manche (tout le
+   * monde passe) l'indique ici, pour que « Rejouer la donne » reprenne celle qui a été jouée.
+   */
+  isFreshDeal?(state: S): boolean;
+
   /** Vrai dès qu'une manche est finie. */
   isRoundOver(state: S): boolean;
 

@@ -49,6 +49,12 @@ export interface TrickCard {
   readonly card: Card;
 }
 
+/** Un pli ramassé. */
+export interface Trick {
+  readonly cards: readonly TrickCard[];
+  readonly winner: number;
+}
+
 export type DeclarationKind = 'tierce' | 'cinquante' | 'cent' | 'carre';
 
 export interface Declaration {
@@ -115,7 +121,9 @@ export interface BeloteState {
   readonly leadSeat: number;
   readonly current: number;
   readonly tricksPlayed: number;
-  readonly lastTrick: { readonly cards: readonly TrickCard[]; readonly winner: number } | null;
+  readonly lastTrick: Trick | null;
+  /** Tous les plis de la donne, dans l'ordre. */
+  readonly tricks: readonly Trick[];
   /** Cartes remportées par équipe. */
   readonly won: readonly [readonly Card[], readonly Card[]];
   readonly lastTrickTeam: 0 | 1 | null;
@@ -154,7 +162,12 @@ export interface BeloteView {
   readonly trump: Suit | null;
   readonly taker: number;
   readonly trick: readonly TrickCard[];
-  readonly lastTrick: { readonly cards: readonly TrickCard[]; readonly winner: number } | null;
+  readonly lastTrick: Trick | null;
+  /**
+   * Les plis à revoir : le dernier seulement tant que la donne se joue, comme à une vraie table
+   * (retourner les plis ramassés n'est pas permis), et tous une fois la donne finie.
+   */
+  readonly tricks: readonly Trick[];
   readonly current: number;
   readonly tricksPlayed: number;
   readonly totalTricks: number;
@@ -300,6 +313,7 @@ function deal(dealer: number, rng: Rng, base: Pick<BeloteState, 'roundNumber' | 
     current: (dealer + 1) % 4,
     tricksPlayed: 0,
     lastTrick: null,
+    tricks: [],
     won: [[], []],
     lastTrickTeam: null,
     played: [],
@@ -505,6 +519,7 @@ function resolveTrick(state: BeloteState): BeloteState {
     ...state,
     trick: [],
     lastTrick: { cards: state.trick, winner },
+    tricks: [...state.tricks, { cards: state.trick, winner }],
     leadSeat: winner,
     current: winner,
     tricksPlayed,
@@ -615,6 +630,7 @@ export function view(state: BeloteState, seat: number): BeloteView {
     taker: state.taker,
     trick: state.trick,
     lastTrick: state.lastTrick,
+    tricks: state.roundOver ? state.tricks : state.lastTrick ? [state.lastTrick] : [],
     current: state.phase === 'play' ? state.current : -1,
     tricksPlayed: state.tricksPlayed,
     totalTricks: TRICKS,
@@ -870,6 +886,7 @@ export const belote: GameDefinition<BeloteState, Move, BeloteView> = {
   forcedMove,
   applyMove,
   moveKey,
+  isFreshDeal: (s) => s.phase === 'bid1' && s.bidsPlaced === 0,
   isRoundOver: (s) => s.roundOver,
   isMatchOver,
   scores: (s) => [0, 1, 2, 3].map((i) => s.teamScores[teamOf(i)]),

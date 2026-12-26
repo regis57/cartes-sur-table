@@ -67,6 +67,12 @@ export interface TrickCard {
   readonly card: Card;
 }
 
+/** Un pli ramassé. */
+export interface Trick {
+  readonly cards: readonly TrickCard[];
+  readonly winner: number;
+}
+
 /** Figure appelée à cinq : un Roi ; une Dame si l'on a les quatre Rois ; un Cavalier si l'on a aussi les quatre Dames… */
 export type CallValue = 'R' | 'D' | 'C' | 'V';
 const CALL_VALUES: readonly CallValue[] = ['R', 'D', 'C', 'V'];
@@ -140,7 +146,9 @@ export interface TarotState {
   readonly current: number;
   readonly tricksPlayed: number;
   readonly totalTricks: number;
-  readonly lastTrick: { readonly cards: readonly TrickCard[]; readonly winner: number } | null;
+  readonly lastTrick: Trick | null;
+  /** Tous les plis de la donne, dans l'ordre. */
+  readonly tricks: readonly Trick[];
   readonly won: readonly (readonly Card[])[];
   readonly excuseInfo: { readonly owner: number; readonly trickWinner: number } | null;
   readonly played: readonly Card[];
@@ -178,8 +186,15 @@ export interface TarotView {
   /** Les atouts que le preneur a dû écarter : montrés à tous, règle officielle. */
   readonly ecartAtouts: readonly Card[];
   readonly ecartNeeded: number;
+  /** La donne finie, on retourne ce qui était caché : l'écart du preneur, ou le chien resté fermé. */
+  readonly pileFinale: readonly Card[] | null;
   readonly trick: readonly TrickCard[];
-  readonly lastTrick: { readonly cards: readonly TrickCard[]; readonly winner: number } | null;
+  readonly lastTrick: Trick | null;
+  /**
+   * Les plis à revoir : le dernier seulement tant que la donne se joue, comme à une vraie table
+   * (retourner les plis ramassés n'est pas permis), et tous une fois la donne finie.
+   */
+  readonly tricks: readonly Trick[];
   readonly current: number;
   readonly tricksPlayed: number;
   readonly totalTricks: number;
@@ -277,6 +292,7 @@ function deal(seats: number, dealer: number, rng: Rng, base: Pick<TarotState, 'r
     tricksPlayed: 0,
     totalTricks: handSize,
     lastTrick: null,
+    tricks: [],
     won: hands.map(() => []),
     excuseInfo: null,
     played: [],
@@ -597,6 +613,7 @@ function resolveTrick(state: TarotState): TarotState {
     won,
     excuseInfo,
     lastTrick: { cards: trick, winner },
+    tricks: [...state.tricks, { cards: trick, winner }],
     trick: [],
     tricksPlayed: state.tricksPlayed + 1,
     leadSeat: winner,
@@ -737,8 +754,10 @@ export function view(state: TarotState, seat: number): TarotView {
     ecart: isPreneur && state.phase === 'ecart' ? state.ecart : null,
     ecartAtouts: state.phase !== 'ecart' ? state.ecart.filter((c) => c.t === 'a') : [],
     ecartNeeded: state.phase === 'ecart' ? state.chienSize - state.ecart.length : 0,
+    pileFinale: state.roundOver ? (state.bestBid <= LAST_BID_WITH_CHIEN ? state.ecart : state.chien) : null,
     trick: state.trick,
     lastTrick: state.lastTrick,
+    tricks: state.roundOver ? state.tricks : state.lastTrick ? [state.lastTrick] : [],
     current: state.phase === 'play' ? state.current : -1,
     tricksPlayed: state.tricksPlayed,
     totalTricks: state.totalTricks,
@@ -1072,6 +1091,7 @@ export const tarot: GameDefinition<TarotState, Move, TarotView> = {
   forcedMove,
   applyMove,
   moveKey,
+  isFreshDeal: (s) => s.phase === 'bidding' && s.bidsPlaced === 0,
   isRoundOver: (s) => s.roundOver,
   isMatchOver,
   scores: (s) => [...s.scores],

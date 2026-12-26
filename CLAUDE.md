@@ -112,7 +112,7 @@ La page « À propos » du site pointe sur cette ancre, et la release reprend ce
 3. **Information cachée déclarée** : `determinize(state, seat, rng)` tire un monde possible
    compatible avec la vue. Un bot ne peut pas tricher par construction.
 
-Crochets facultatifs : `botMove` (stratégie propre au jeu), `rolloutMove` (politique de
+Crochets facultatifs : `isFreshDeal` (redonne en cours de manche), `botMove` (stratégie propre au jeu), `rolloutMove` (politique de
 simulation), `matchWinners` (jeu par équipes), `RoundSummary.label` (ligne de la feuille de
 marque, où `{0}` devient le nom du siège 0).
 
@@ -217,9 +217,9 @@ chiffrée sur clé USB). Une fusion ne déploie pas : le dire quand une version 
 - Feuille de marque commune, annonces en bulle au siège, jeton du donneur.
 - Bots dans des fils de calcul depuis la 0.9.0 ; plafond de tables conseillé sur le NAS : 30
   (non mesuré sur le NAS lui-même).
-- **Sur l'étagère, discutés et non faits** : « Rejouer la donne » (rejouer la même
-  distribution, faisable grâce aux règles pures et à l'aléa injecté) ; un onglet « Plis »
-  pour revoir les plis d'une donne ; le chelem et les misères au tarot (écartés pour
+- Onglet « Plis » au bilan, « Dernier pli » au menu, « Rejouer la donne » (hors score, un seul
+  humain à la table) depuis la 0.10.0.
+- **Sur l'étagère, discutés et non faits** : le chelem et les misères au tarot (écartés pour
   l'instant : rares et sources de litiges).
 - **À faire par Régis, hors dépôt** : déclarer le site dans Google Search Console et Bing
   (validation par enregistrement DNS TXT, puis soumettre `sitemap.xml`).

@@ -6,6 +6,25 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.10.0"></a>
+## 0.10.0 — 26 décembre 2026
+
+**On peut revoir les plis d'une donne, et rejouer la donne qu'on vient de finir.**
+
+Ajouté
+- **Onglet « Plis » dans le bilan** (tarot et belote) : tous les plis de la donne, dans l'ordre, avec la carte de chacun et le vainqueur encadré. Au tarot, l'écart du preneur, ou le chien resté fermé, est retourné à la fin.
+- **« Dernier pli » dans le menu**, pendant la donne. Le dernier seulement : à une vraie table, on ne retourne pas les plis déjà ramassés. Le serveur n'envoie d'ailleurs les autres qu'une fois la donne finie.
+- **« Rejouer la donne »**, dans les trois jeux : les mêmes cartes, le même donneur, autant de fois qu'on veut. Le bilan compare les points de la première fois et ceux de cette fois. Le menu permet d'arrêter en route.
+  - Une donne rejouée ne compte pas : ni à la marque, ni dans les statistiques, ni pour les succès. On connaît déjà les cartes.
+  - Elle n'est proposée qu'à une personne seule face aux bots : à plusieurs, l'un l'imposerait aux autres. Les bots, eux, ne se souviennent de rien.
+
+Corrigé
+- **Page rechargée pendant le bilan** : le siège était repris, mais le bilan ne revenait pas, et avec lui le bouton « Donne suivante ». Il est maintenant renvoyé à qui revient.
+- **Tarot** : le bilan écrivait « 60.5 points » ; il écrit « 60,5 points ».
+- **8 Américain** : sur téléphone, un prénom long faisait déborder le bilan de quelques pixels.
+
+---
+
 <a name="v0.9.6"></a>
 ## 0.9.6 — 26 décembre 2026
 

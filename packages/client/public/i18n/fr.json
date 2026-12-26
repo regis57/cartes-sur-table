@@ -66,7 +66,9 @@
         "next_round": "Donne suivante",
         "round_won_by": "Donne remportée par {name}",
         "round_no_winner": "Donne terminée.",
-        "scoresheet_round": "Donne"
+        "scoresheet_round": "Donne",
+        "replay": "Rejouer la donne",
+        "replay_end": "Donne rejouée"
       }
     },
     "tarot": {
@@ -87,7 +89,9 @@
         "next_round": "Donne suivante",
         "round_won_by": "Donne remportée par {name}",
         "round_no_winner": "Donne terminée.",
-        "scoresheet_round": "Donne"
+        "scoresheet_round": "Donne",
+        "replay": "Rejouer la donne",
+        "replay_end": "Donne rejouée"
       }
     }
   },
@@ -173,7 +177,16 @@
     "scoresheet_round": "Manche",
     "scoresheet_total": "Total",
     "scoresheet_empty": "Aucune manche terminée pour l'instant.",
-    "dealer_title": "Donneur"
+    "dealer_title": "Donneur",
+    "tab_result": "Résultat",
+    "tab_tricks": "Plis",
+    "last_trick": "Dernier pli",
+    "trick_won": "Pli {n}, remporté par {name}",
+    "replay": "Rejouer la manche",
+    "replay_end": "Manche rejouée",
+    "replay_banner": "On rejoue, sans compter",
+    "replay_compare": "La première fois : {avant}. Cette fois : {apres}. Rien n'est compté.",
+    "stop_replay": "Arrêter et revenir au bilan"
   },
   "phrases": {
     "huit-americain": {
@@ -495,6 +508,7 @@
     "call_prompt": "Appelez un Roi",
     "calling": "{name} appelle un Roi",
     "chien": "Le chien",
+    "ecart_by": "L'écart de {name}",
     "ecart_prompt": "Écartez encore {n} carte(s) : touchez-les une par une",
     "ecart_of": "{name} fait son écart",
     "ecart_progress": "Votre écart : {n} / {total}",

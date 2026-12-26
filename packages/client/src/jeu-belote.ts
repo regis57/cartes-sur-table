@@ -77,6 +77,8 @@ function renderTable(view: SeatView<BeloteView>, ctx: SalleContext<BeloteView>):
   document.querySelector<HTMLElement>('.belote .centre')?.classList.toggle('en-jeu', g.phase === 'play');
   const bidding = g.phase === 'bid1' || g.phase === 'bid2';
   const active = bidding ? g.bidTurn : g.phase === 'play' ? g.current : -1;
+  // Une donne commence, peut-être la même qu'on rejoue : son dernier pli n'a pas encore été vu.
+  if (bidding) lastTrickKey = '';
 
   POSITIONS.forEach((pos, i) => {
     const abs = (i + me) % 4;
@@ -349,7 +351,7 @@ function renderRoundEnd(data: RoundEndPayload, box: HTMLElement, ctx: SalleConte
     sub = r.litige ? t('belote.donne_litige') : r.made ? t('belote.donne_won', { name: names(r.taker) }) : t('belote.donne_lost', { name: names(r.taker) });
   }
 
-  if (g && g.history.length > 1) {
+  if (g && g.history.length > 1 && !data.replay) {
     box.append(h('h3', '', t('belote.history')));
     const hist = h('table', 'tableau historique');
     const hh = h('tr');
@@ -378,6 +380,7 @@ demarrerSalle<BeloteView>({
   zoneForSeat,
   renderTable,
   renderRoundEnd,
+  plis: (v) => v.game.tricks.map((p) => ({ gagnant: p.winner, cartes: p.cards.map((c) => ({ seat: c.seat, el: h('span', `mini${isRed(c.card.suit) ? ' rouge' : ''}`, cardKey(c.card)) })) })),
   forcedKey: 'belote.forced_play',
   pauseAvantBilan: true,
 }).catch((err: unknown) => {
