@@ -108,7 +108,7 @@
 /* Bilan en deux colonnes, Nous et Eux : la lecture d'une feuille de marque de belote. */
 .bilan-equipes th { text-align: center; padding-bottom: 10px; }
 .bilan-equipes th b { display: block; font-size: 1.1rem; }
-.bilan-equipes th .coequipiers { display: block; font-size: 0.85rem; opacity: 0.8; font-weight: 400; max-width: 18ch; margin: 0 auto; }
+.bilan-equipes th .coequipiers { display: block; font-size: 0.85rem; opacity: 0.9; font-weight: 400; max-width: 18ch; margin: 0 auto; }
 .bilan-equipes td { text-align: center; font-size: 1.05rem; padding: 7px 8px; }
 .bilan-equipes td.intitule { text-align: left; opacity: 0.9; }
 .bilan-equipes .ligne-total td { font-weight: 700; border-top: 1px solid var(--panneau-bord); }

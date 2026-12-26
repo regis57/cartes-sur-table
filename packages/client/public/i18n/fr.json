@@ -597,7 +597,7 @@
       "take": "{name} prend à {suit}",
       "belote": "{name} : belote",
       "rebelote": "{name} : rebelote !",
-      "declarations": "{team} marquent {n} points d'annonces",
+      "declarations": "{team} : +{n} d'annonces",
       "trick": "{name} remporte le pli"
     },
     "points_so_far": "{a} – {b}",
