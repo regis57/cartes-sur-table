@@ -657,6 +657,16 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
         if (found) found.table.restartMatch(found.seat);
       });
 
+      on('replay', (data) => {
+        const found = myTable(data);
+        if (found) found.table.replayRound(found.seat);
+      });
+
+      on('stopReplay', (data) => {
+        const found = myTable(data);
+        if (found) found.table.stopReplay(found.seat);
+      });
+
       on('emote', (data) => {
         const found = myTable(data);
         if (!found || !isPlainObject(data)) return;

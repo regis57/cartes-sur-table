@@ -40,6 +40,9 @@ Les commits portent une adresse `@users.noreply.github.com`.
    que le socle tient pour tous les jeux. Dans un jeu par équipes, ou dès qu'une égalité en
    tête est possible, renvoyer tous les vainqueurs par `matchWinners` (les trois jeux le
    font) : chacun compte la partie gagnée.
+   Si le jeu redonne en cours de manche (tout le monde passe), renvoyer vrai dans `isFreshDeal` :
+   « Rejouer la donne » en a besoin. Un jeu de levées garde ses plis dans `tricks` et ne les met
+   dans la vue qu'une fois la donne finie, sauf le dernier.
 3. Enregistrer le jeu dans `packages/server/src/games.ts`.
 4. Écrire les tests, en copiant la structure de `test/rules.test.ts` :
    - création de manche, coups légaux (clés uniques), coups illégaux refusés, fin de manche

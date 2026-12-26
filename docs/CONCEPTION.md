@@ -88,6 +88,20 @@ vit une seule fois, dans le socle ou dans la salle.
 - **Le parcours**, enfin, est entièrement dans `salle.ts` : modes, file, table privée,
   niveau, règles, réactions, menu, marque, fin de manche, reprise après coupure.
 
+## Revoir les plis, rejouer la donne
+
+- **Les plis.** Un jeu de levées garde `tricks` dans son état, mais sa vue ne les donne tous qu'une
+  fois la donne finie ; avant, seulement le dernier. Ces cartes sont publiques, mais s'en souvenir
+  fait partie du jeu : un client modifié ne doit pas pouvoir les relire. Côté client, un jeu fournit
+  `plis` (et `pileFinale`, ce qu'on retourne à la fin) ; l'onglet et le menu sont dans `salle.ts`.
+- **Rejouer.** La table garde la distribution de la donne en cours (`dealt`). Rejouer met la vraie
+  partie de côté (`official`), remet cette distribution, puis montre un bilan qui n'est inscrit
+  nulle part : `onRoundEnd` n'est pas appelé, donc ni statistiques ni succès. La manche suivante
+  repart toujours de l'état officiel. Un jeu qui redonne en cours de manche (tout le monde passe)
+  le signale par `isFreshDeal`, sans quoi on rejouerait la première distribution, jamais jouée.
+- **Un seul humain.** `canReplay` compte aussi celui dont le siège est en attente de retour : on ne
+  relance pas une donne dans le dos de quelqu'un qui revient.
+
 ## Les bots hors du fil principal
 
 Un coup de bot occupe le processeur pendant tout son budget (150 ms par défaut). Dans le

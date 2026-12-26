@@ -176,6 +176,30 @@ body.jeu { overflow-x: hidden; }
 .mini.rouge { color: var(--carte-rouge); }
 .gagnant { color: var(--laiton); font-family: var(--police-titre); font-size: 1.4rem; }
 
+/* Onglets du bilan : Résultat, Plis. L'onglet choisi se distingue par un fond plein et un trait. */
+.onglets { display: flex; gap: 8px; margin: 0 0 14px; border-bottom: 2px solid var(--panneau-bord); }
+.onglet {
+  flex: 1 1 0; min-height: 48px; padding: 8px 14px; cursor: pointer; font: inherit; font-weight: 600;
+  color: var(--texte); background: transparent; border: 0; border-bottom: 4px solid transparent; border-radius: 10px 10px 0 0;
+}
+.onglet[aria-selected="true"] { background: var(--panneau); border-bottom-color: var(--laiton); }
+.onglet:hover { border-bottom-color: var(--laiton); }
+
+/* Les plis à revoir : un titre, puis la carte de chacun sous son nom, dans l'ordre joué. */
+.plis-revus { margin: 0 0 18px; }
+.plis-revus ol { list-style: none; margin: 0; padding: 0; }
+.pli-revu { padding: 10px 0; border-bottom: 1px solid var(--panneau-bord); }
+.pli-titre { display: block; margin: 0 0 6px; }
+.pli-cartes { display: flex; flex-wrap: wrap; gap: 6px; }
+.pli-case { flex: 1 1 0; min-width: 50px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 3px; border: 2px solid transparent; border-radius: 8px; }
+.pli-case.remporte { border-color: var(--laiton); }
+.pli-case.remporte .pli-nom { font-weight: 700; }
+.pli-nom { max-width: 100%; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plis-revus .mini { font-size: 1.15rem; padding: 3px 9px; margin: 0; }
+
+/* On rejoue une donne : le rappel reste visible, sans rien couvrir. */
+.rejouee-bandeau { width: fit-content; max-width: 100%; margin: 0; padding: 3px 14px; text-align: center; line-height: 1.25; border-radius: 999px; background: var(--toast-fond); color: var(--toast-texte); border: 2px dashed var(--laiton); font-weight: 600; font-size: 0.95rem; }
+
 /* Feuille de marque (menu → Marque), commune à tous les jeux. */
 #dlg-marque { max-width: min(96vw, 760px); }
 .marque { overflow-x: auto; }
@@ -276,12 +300,14 @@ body.jeu { overflow-x: hidden; }
    quatrième colonne qui ferait déborder le tableau. */
 .tableau .role-sous { display: none; }
 @media (max-width: 520px) {
-  #dlg-manche {
+  #dlg-manche, #dlg-dernier-pli {
     width: calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     padding: 20px 12px;
   }
   #dlg-manche .tableau th, #dlg-manche .tableau td { padding: 8px 4px; }
   #dlg-manche .tableau .avatar { width: 32px; height: 32px; }
+  /* Le nom du gagnant, plus gros, élargissait sa colonne jusqu'à faire déborder la boîte. */
+  #dlg-manche .tableau .gagnant { font-size: 1.15rem; }
   #dlg-manche .tableau td:nth-child(n+3) { white-space: nowrap; }
   #dlg-manche .tableau .col-role { display: none; }
   #dlg-manche .tableau .role-sous { display: block; font-size: 0.9rem; opacity: 0.85; }

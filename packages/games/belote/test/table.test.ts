@@ -110,3 +110,16 @@ test('Simulation : 40 donnes au bot, invariants (162 points, 32 cartes, scores d
   assert.equal(donnes, 40);
   assert.ok(takerWins >= 20, `le preneur devrait réussir plus souvent qu'il n'échoue (${takerWins}/40)`);
 });
+
+test('Belote : les plis ne sont tous visibles qu\'à la fin de la donne', () => {
+  const rng = seededRng(4);
+  let s = def.createRound(4, rng);
+  while (!def.isRoundOver(s)) {
+    assert.ok(def.view(s, 0).tricks.length <= 1);
+    const c = def.currentSeat(s)!;
+    s = def.applyMove(s, c, def.botMove!(s, c, def.legalMoves(s, c), rng, 'normal')!, rng);
+  }
+  const { tricks } = def.view(s, 0);
+  assert.equal(tricks.length, 8);
+  assert.equal(new Set(tricks.flatMap((p) => p.cards.map((c) => `${c.card.value}${c.card.suit}`))).size, 32);
+});

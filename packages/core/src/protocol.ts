@@ -33,6 +33,10 @@ export interface ClientToServer {
   move: (data: { tableId: string; key: string }) => void;
   nextRound: (data: { tableId: string }) => void;
   restart: (data: { tableId: string }) => void;
+  /** Rejouer la donne qui vient de finir, pour s'exercer : elle ne compte pas. */
+  replay: (data: { tableId: string }) => void;
+  /** Abandonner la donne rejouée et revenir au bilan de la vraie. */
+  stopReplay: (data: { tableId: string }) => void;
   emote: (data: { tableId: string; kind: 'phrase' | 'emoji'; code: string }) => void;
   rejoin: (data: { tableId: string; rejoinKey: string }) => void;
   quit: (data: { tableId: string }) => void;
@@ -48,6 +52,8 @@ export interface RoundEndPayload {
   /** Tous les vainqueurs (plusieurs dans un jeu par équipes). */
   winners: number[];
   achievements: string[][];
+  /** Présent si la donne était rejouée : les points de chacun la première fois. Rien n'a été compté. */
+  replay?: { firstPoints: number[] };
 }
 
 /** Serveur → client. */

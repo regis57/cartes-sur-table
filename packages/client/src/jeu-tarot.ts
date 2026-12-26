@@ -104,6 +104,12 @@ function renderTable(view: SeatView<TarotView>, ctx: SalleContext<TarotView>): v
   grille?.classList.toggle('quatre', n !== 5);
   document.querySelector<HTMLElement>('.tarot .centre')?.classList.toggle('en-jeu', g.phase === 'play');
   for (let ui = 0; ui < 5; ui++) hide($(`siege-${ui}`));
+  // Une donne commence : ce qu'on avait déjà montré de la précédente (la même, si on la rejoue)
+  // ne doit pas passer pour déjà vu.
+  if (g.phase === 'bidding') {
+    poigneesVues.clear();
+    lastTrickKey = '';
+  }
 
   const active = g.phase === 'bidding' ? g.bidTurn : g.phase === 'callKing' || g.phase === 'ecart' ? g.preneur : g.phase === 'play' ? g.current : -1;
 
@@ -365,7 +371,7 @@ function resultLines(r: DonneResult, names: (s: number) => string): HTMLElement 
   if (r.partner !== null) l1.append(document.createTextNode(` · ${t('tarot.partner_is', { name: names(r.partner) })}`));
   box.append(l1);
   const l2 = h('p', r.won ? 'gagne' : 'perdu');
-  l2.textContent = `${t(r.won ? 'tarot.contract_won' : 'tarot.contract_lost')} : ${t('tarot.points_vs_target', { pts: r.attackPoints, target: r.target, bouts: t(r.bouts > 1 ? 'tarot.bouts_plusieurs' : 'tarot.bouts_un', { n: r.bouts }) })}`;
+  l2.textContent = `${t(r.won ? 'tarot.contract_won' : 'tarot.contract_lost')} : ${t('tarot.points_vs_target', { pts: String(r.attackPoints).replace('.', ','), target: r.target, bouts: t(r.bouts > 1 ? 'tarot.bouts_plusieurs' : 'tarot.bouts_un', { n: r.bouts }) })}`;
   box.append(l2);
   const bonus: string[] = [];
   if (r.petitAuBout !== 0) bonus.push(`${t('tarot.petit_au_bout')} ${r.petitAuBout > 0 ? '+' : ''}${r.petitAuBout}`);
@@ -402,7 +408,7 @@ function renderRoundEnd(data: RoundEndPayload, box: HTMLElement, ctx: SalleConte
   box.append(table);
 
   // L'historique de la partie, donne par donne.
-  if (g && g.history.length > 1) {
+  if (g && g.history.length > 1 && !data.replay) {
     box.append(h('h3', '', t('tarot.history')));
     const hist = h('table', 'tableau historique');
     const hh = h('tr');
@@ -430,6 +436,13 @@ demarrerSalle<TarotView>({
   zoneForSeat,
   renderTable,
   renderRoundEnd,
+  plis: (v) => v.game.tricks.map((p) => ({ gagnant: p.winner, cartes: p.cards.map((c) => ({ seat: c.seat, el: miniCard(c.card) })) })),
+  pileFinale: (v) => {
+    const g = v.game;
+    if (!g.pileFinale) return null;
+    const titre = g.bestBid <= 3 ? t('tarot.ecart_by', { name: v.seats[g.preneur]?.name ?? '' }) : t('tarot.chien');
+    return { titre, cartes: g.pileFinale.map(miniCard) };
+  },
   forcedKey: 'tarot.forced_play',
   pauseAvantBilan: true,
 }).catch((err: unknown) => {
