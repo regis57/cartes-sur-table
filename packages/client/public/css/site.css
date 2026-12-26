@@ -17,6 +17,8 @@
   --laiton: #e0ad48;
   --laiton-texte: #1b1b1b;
   --laiton-sombre: #a87a22;
+  /* L'or des petits textes posés sur une étiquette ; plus foncé en mode jour, où elle est crème. */
+  --or-lisible: #e0ad48;
   --lien: #f0c364;
   --carte-rouge: #c41f1a;
   --carte-noir: #141414;
@@ -49,6 +51,7 @@
     --laiton: #b8780f;
     --laiton-texte: #ffffff;
     --laiton-sombre: #8a5a08;
+    --or-lisible: #704605;
     --lien: #fff1c2;
     --ombre: rgba(0, 0, 0, 0.3);
     --toast-fond: #fffdf7;
@@ -68,6 +71,7 @@
   --laiton: #b8780f;
   --laiton-texte: #ffffff;
   --laiton-sombre: #8a5a08;
+  --or-lisible: #704605;
   --lien: #fff1c2;
   --ombre: rgba(0, 0, 0, 0.3);
   --toast-fond: #fffdf7;
@@ -79,7 +83,7 @@
   color: var(--texte-panneau, var(--texte));
 }
 :root[data-theme="light"] .panneau, :root[data-theme="light"] .table-jeu, :root[data-theme="light"] .stat, :root[data-theme="light"] .succes,
-:root[data-theme="light"] .mode, :root[data-theme="light"] dialog, :root[data-theme="light"] .attente-liste li {
+:root[data-theme="light"] .mode, :root[data-theme="light"] .attente-liste li {
   --texte: #141414;
   --texte-doux: #4a4a4a;
   --lien: #8a5a08;
@@ -89,7 +93,7 @@
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .panneau, :root:not([data-theme="dark"]) .table-jeu, :root:not([data-theme="dark"]) .stat, :root:not([data-theme="dark"]) .succes,
-  :root:not([data-theme="dark"]) .mode, :root:not([data-theme="dark"]) dialog, :root:not([data-theme="dark"]) .attente-liste li {
+  :root:not([data-theme="dark"]) .mode, :root:not([data-theme="dark"]) .attente-liste li {
     --texte: #141414;
     --texte-doux: #4a4a4a;
     --lien: #8a5a08;
@@ -246,10 +250,26 @@ ul.sans { list-style: none; padding: 0; margin: 0; }
 .btn-bloc { width: 100%; }
 .boutons { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* Panneaux et boîtes de dialogue */
+/* Panneaux et boîtes de dialogue.
+   Une boîte garde la palette de nuit quel que soit le thème : vert sombre, texte craie. En
+   mode jour, elle prenait le vert moyen du tapis avec le texte sombre et l'or foncé prévus pour
+   un panneau crème : contraste de 1,7 à 3,6, quand 4,5 est le minimum pour lire sans effort. */
 .panneau { background: var(--panneau); border: 1px solid var(--panneau-bord); border-radius: var(--rayon); padding: 22px; margin-bottom: 20px; }
 .panneau h2 { margin-top: 0; }
 dialog {
+  color-scheme: dark;
+  --tapis-sombre: #113f2a;
+  --texte: #f7f3e8;
+  --texte-doux: #d8d2c2;
+  --panneau: rgba(0, 0, 0, 0.3);
+  --panneau-bord: rgba(247, 243, 232, 0.22);
+  --champ-fond: rgba(0, 0, 0, 0.32);
+  --champ-texte: var(--texte);
+  --champ-placeholder: var(--texte-doux);
+  --laiton: #e0ad48;
+  --laiton-texte: #1b1b1b;
+  --laiton-sombre: #a87a22;
+  --lien: #f0c364;
   background: var(--tapis-sombre);
   color: var(--texte);
   border: 1px solid var(--panneau-bord);

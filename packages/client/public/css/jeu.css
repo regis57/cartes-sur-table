@@ -47,7 +47,7 @@ body.jeu { overflow-x: hidden; }
 .menu-btn {
   position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); z-index: 60;
   width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--panneau-bord);
-  background: rgba(0, 0, 0, 0.55); color: var(--texte); cursor: pointer; display: grid; place-items: center; gap: 4px;
+  background: var(--toast-fond); color: var(--toast-texte); cursor: pointer; display: grid; place-items: center; gap: 4px;
 }
 .menu-btn i { display: block; width: 20px; height: 2px; background: var(--toast-texte); border-radius: 2px; }
 
@@ -86,7 +86,7 @@ body.jeu { overflow-x: hidden; }
 .etiquette .nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16ch; }
 .etiquette .infos { grid-column: 2; font-size: 0.95rem; opacity: 0.85; }
 .etiquette .infos .pts, .etiquette .infos .bout, .etiquette .infos .etat { white-space: nowrap; }
-.etiquette .pts { color: var(--laiton); font-weight: 700; }
+.etiquette .pts { color: var(--or-lisible); font-weight: 700; }
 .etiquette .etat { font-style: italic; }
 .siege.gauche .etiquette, .siege.droite .etiquette { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 6px 8px; }
 .siege.gauche .etiquette .avatar, .siege.droite .etiquette .avatar { grid-row: auto; }
@@ -145,7 +145,7 @@ body.jeu { overflow-x: hidden; }
 .jeton-donneur {
   position: absolute; left: -4px; top: -4px; z-index: 2;
   display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--laiton); color: var(--laiton-texte); font-family: var(--police-ui);
+  background: var(--or-lisible); color: var(--laiton-texte); font-family: var(--police-ui);
   font-size: 0.72rem; font-weight: 700; line-height: 1;
   box-shadow: 0 1px 4px var(--ombre);
 }

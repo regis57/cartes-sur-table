@@ -6,6 +6,23 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.9.6"></a>
+## 0.9.6 — 26 décembre 2026
+
+**En mode jour, le bilan et toutes les boîtes de dialogue redeviennent faciles à lire.**
+
+Corrigé
+- **Boîtes de dialogue en mode jour** (bilan, menu, règles, feuille de marque, réactions) : elles prenaient le vert moyen du tapis avec le texte sombre et l'or foncé prévus pour un panneau crème. Le contraste tombait à 3,0 pour le texte, 1,7 pour les en-têtes et 3 à 3,6 pour les points, quand 4,5 est le minimum pour lire sans effort. Une boîte garde désormais la palette de nuit, vert sombre et texte craie, quel que soit le thème.
+- **Points sur l'étiquette de chaque joueur et jeton du donneur**, en mode jour : l'or passe à une teinte plus foncée (contraste de 2,9 à plus de 6).
+- **Bouton Menu sur ordinateur**, en mode jour : ses traits noirs sur fond noir ne se voyaient presque pas.
+- **Belote** : le bandeau écrivait « Nous marquent 100 points d'annonces » ; il écrit « Nous : +100 d'annonces ».
+
+Vérifié
+- Le panneau d'annonces de la belote, aux quatre formats d'écran et dans les deux thèmes, jusqu'à deux annonces longues : il ne couvre ni le pli ni la main, et rien n'est coupé. Il n'a pas eu besoin de correction.
+- Un test mesure ces contrastes à chaque pull request, pour qu'un changement de couleur ne les fasse pas retomber.
+
+---
+
 <a name="v0.9.5"></a>
 ## 0.9.5 — 14 décembre 2026
 
