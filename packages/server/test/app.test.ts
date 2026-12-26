@@ -504,7 +504,10 @@ test('Reconnexion avant que le serveur ait vu la coupure : la clé reprend le si
 });
 
 test('Succès : ceux d\'une manche s\'inscrivent au profil dès la fin de cette manche', async () => {
-  const { server, url, port } = await boot({ timings: { botDelay: 1, forcedDelay: 1, afkTimeout: 60_000 } });
+  // Aucune minuterie ne doit courir : l'état est remplacé plus bas, et un coup forcé de la vraie
+  // donne (une pioche obligatoire, une fois sur treize) se jouait alors dans l'état remplacé. La
+  // manche ne finissait plus, et le test échouait de temps en temps, sans rapport avec le code.
+  const { server, url, port } = await boot({ timings: { botDelay: 60_000, forcedDelay: 60_000, afkTimeout: 60_000 } });
   try {
     const token = generateProfileToken();
     assert.equal((await req(port, 'POST', '/api/profil', { token, pseudo: 'Collection', avatar: 1 })).status, 201);
@@ -519,10 +522,11 @@ test('Succès : ceux d\'une manche s\'inscrivent au profil dès la fin de cette 
     const fin = once<{ matchOver: boolean; achievements: string[][] }>(s, 'roundEnd');
     const recus = once<{ codes: string[] }>(s, 'achievements');
     s.emit('move', { tableId, key: 'play:8♠>♥' });
-    const r = await fin;
+    // Attendus ensemble : l'un après l'autre, l'échec du premier s'affichait sous le nom du second.
+    const [r, succes] = await Promise.all([fin, recus]);
     assert.equal(r.matchOver, false);
     assert.ok(r.achievements[0]!.includes('huit-magique'));
-    assert.ok((await recus).codes.includes('huit-americain:huit-magique'), 'le joueur est prévenu tout de suite');
+    assert.ok(succes.codes.includes('huit-americain:huit-magique'), 'le joueur est prévenu tout de suite');
     const profil = server.store.getByToken(token)!;
     assert.ok(server.store.achievements(profil.id).some((a) => a.code === 'huit-americain:huit-magique'), 'inscrit sans attendre la fin de la partie');
     s.close();
