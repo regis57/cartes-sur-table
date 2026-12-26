@@ -280,6 +280,7 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 dialog h2 { margin-top: 0; }
+dialog h2:focus { outline: none; }
 .code-recup {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 1.05rem;

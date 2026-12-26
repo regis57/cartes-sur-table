@@ -82,7 +82,15 @@
         "5": "On entame à gauche du donneur. Il faut fournir la couleur demandée ; sinon couper, et surcouper si l'on peut ; à l'atout, monter si l'on peut. L'Excuse se joue quand on veut : elle ne remporte jamais le pli et reste à son camp, contre un demi-point, sauf au dernier pli où elle est perdue.",
         "6": "Le preneur doit atteindre 56 points sans bout, 51 avec un bout, 41 avec deux, 36 avec les trois. Un Roi vaut 4,5, une Dame 3,5, un Cavalier 2,5, un Valet 1,5, les bouts 4,5, les autres cartes 0,5.",
         "7": "La donne vaut 25 points (45 en Pousse) plus l'écart à l'objectif, arrondi au point supérieur (le demi-point va au camp gagnant), le tout multiplié par le contrat. Petit au bout : 10 points, multipliés, pour le camp qui remporte le dernier pli avec le Petit. Poignée annoncée avant sa première carte, et présentée à la table (les atouts du palier, l'Excuse seulement s'il en manque un) : 10, 13 ou 15 atouts à quatre (8, 10 ou 13 à cinq) rapportent 20, 30 ou 40 points, non multipliés, au camp vainqueur.",
-        "8": "À quatre, le preneur marque trois fois la valeur et chaque défenseur la perd une fois. À cinq, le preneur en marque deux fois et son partenaire une fois ; seul, quatre fois. La partie se joue en cinq donnes : le plus haut score gagne."
+        "8": "À quatre, le preneur marque trois fois la valeur et chaque défenseur la perd une fois. À cinq, le preneur en marque deux fois et son partenaire une fois ; seul, quatre fois. La partie se joue en cinq donnes : le plus haut score gagne.",
+        "9": "Chelem : faire tous les plis. Son écart posé, le preneur peut l'annoncer ; il entame alors, quel que soit le donneur. Annoncé et réussi, il rapporte 400 points ; réussi sans être annoncé, 200 ; annoncé et manqué, il en coûte 200. Si c'est la défense qui fait tous les plis, chaque défenseur reçoit 200 points. Ces primes ne sont pas multipliées par le contrat. Au dernier pli d'un chelem, l'Excuse remporte le pli ; le Petit mené à l'avant-dernier pli compte alors comme au bout.",
+        "10": "Variante « Misères », à cocher avant de jouer seul ou entre amis (elle n'est pas au règlement de la Fédération, et les parties en ligne ne l'appliquent pas) : avant sa première carte, on peut annoncer une misère d'atout (ni atout, ni Excuse) ou une misère de têtes (ni figure, ni bout). Chacun des autres joueurs donne 10 points à celui qui l'annonce, quel que soit son camp."
+      },
+      "variants": {
+        "miseres": {
+          "name": "Avec les misères",
+          "hint": "Variante, seul ou entre amis : 10 points de chacun pour une main sans atout, ou sans figure ni bout."
+        }
       },
       "ui": {
         "round_end": "Fin de la donne",
@@ -304,6 +312,10 @@
       "name": "Défense de fer",
       "desc": "Faire chuter une Garde ou mieux."
     },
+    "tarot:chelem": {
+      "name": "Chelem",
+      "desc": "Faire tous les plis avec son camp."
+    },
     "tarot:maitre-du-tarot": {
       "name": "Maître du tarot",
       "desc": "Gagner une partie de tarot."
@@ -512,6 +524,23 @@
     "ecart_prompt": "Écartez encore {n} carte(s) : touchez-les une par une",
     "ecart_of": "{name} fait son écart",
     "ecart_progress": "Votre écart : {n} / {total}",
+    "chelem_prompt": "Prêt à jouer ?",
+    "chelem_of": "{name} va lancer le jeu",
+    "chelem_start": "Commencer",
+    "chelem_announce": "Annoncer le chelem",
+    "chelem_confirm": "Annoncer le chelem ? Vous vous engagez à faire tous les plis : +400 points si vous réussissez, −200 sinon.",
+    "chelem_badge": "chelem annoncé",
+    "chelem_made": "Chelem",
+    "chelem_missed": "Chelem manqué",
+    "chelem_defense": "Chelem de la défense",
+    "misere": {
+      "atout": "misère d'atout",
+      "tetes": "misère de têtes",
+      "double": "double misère"
+    },
+    "misere_badge": "misère",
+    "announce_misere": "Annoncer : {misere}",
+    "misere_line": "Misères, 10 points de chacun : {liste}",
     "announce_poignee": "Annoncer une poignée de {n} atouts (+{bonus})",
     "poignee_badge": "poignée de {n}",
     "poignee_shown": "Poignée de {name} : {n} atouts",
@@ -544,6 +573,8 @@
       "call": "{name} appelle le {card}",
       "ecart_done": "{name} a fait son écart",
       "poignee": "{name} annonce une poignée de {n} atouts (+{bonus})",
+      "chelem": "{name} annonce le chelem !",
+      "misere": "{name} annonce : {misere}",
       "partner": "{name} est le partenaire du preneur",
       "trick": "{name} remporte le pli",
       "petit_sec": "Petit sec : la donne est annulée, on redonne"

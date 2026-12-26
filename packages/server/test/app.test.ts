@@ -428,7 +428,7 @@ test('Cohérence : le dictionnaire du client couvre les émoticônes, les phrase
   }
   for (const code of ['premiere-partie', 'premiere-victoire', 'dix-victoires', 'cinquante-parties', 'touche-a-tout',
     'huit-americain:huit-magique', 'huit-americain:sans-pioche', 'huit-americain:coup-du-sept', 'huit-americain:manche-parfaite',
-    'tarot:garde-sans-filet', 'tarot:trois-bouts', 'tarot:petit-au-bout', 'tarot:grande-poignee', 'tarot:defense-de-fer', 'tarot:maitre-du-tarot',
+    'tarot:garde-sans-filet', 'tarot:trois-bouts', 'tarot:petit-au-bout', 'tarot:grande-poignee', 'tarot:defense-de-fer', 'tarot:chelem', 'tarot:maitre-du-tarot',
     'belote:capot', 'belote:belle-prise', 'belote:dedans', 'belote:belote-rebelote', 'belote:cent', 'belote:maitre-de-la-belote']) {
     assert.ok(fr.achievements[code]?.name, code);
   }
@@ -577,6 +577,37 @@ test('HTTP : les réponses propres à Socket.io portent les mêmes en-têtes de 
     assert.equal(clair.headers['strict-transport-security'], undefined);
     const https = await req(port, 'GET', '/socket.io/?EIO=4&transport=polling', undefined, { 'x-forwarded-proto': 'https' });
     assert.match(String(https.headers['strict-transport-security']), /max-age=31536000/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('Variantes : transmises à une table solo ou privée, annoncées aux invités, filtrées, jamais en ligne', async () => {
+  const { server, url } = await boot({ matchmakingSeconds: 1 });
+  const tarot = (): Socket => connect(`${url}/jeu/tarot`, { transports: ['websocket'], reconnection: false, forceNew: true });
+  const miseres = (id: string): boolean => (server.tables.get(id)!.state as { withMiseres: boolean }).withMiseres;
+  try {
+    const [seul, sans, hote, invite, enLigne] = [tarot(), tarot(), tarot(), tarot(), tarot()] as const;
+    await Promise.all([seul, sans, hote, invite, enLigne].map((s) => once(s, 'connect')));
+    const siege = (s: Socket) => once<{ tableId: string }>(s, 'seat');
+    const [a, b, e] = [siege(seul), siege(sans), siege(enLigne)];
+    seul.emit('solo', { variants: ['miseres', '__proto__', 3] });
+    sans.emit('solo', { variants: 'miseres' });
+    enLigne.emit('joinQueue', { variants: ['miseres'] });
+    assert.equal(miseres((await a).tableId), true);
+    assert.equal(miseres((await b).tableId), false, 'une chaîne n\'est pas une liste');
+    const cree = once<{ code: string; variants: string[] }>(hote, 'privateStatus');
+    hote.emit('createPrivate', { variants: ['miseres', 'triche'] });
+    const { code, variants } = await cree;
+    assert.deepEqual(variants, ['miseres']);
+    const vu = once<{ variants: string[] }>(invite, 'privateStatus');
+    invite.emit('joinPrivate', { code });
+    assert.deepEqual((await vu).variants, ['miseres'], 'l\'invité sait à quelle règle il va jouer');
+    const p = siege(invite);
+    hote.emit('startPrivate');
+    assert.equal(miseres((await p).tableId), true);
+    assert.equal(miseres((await e).tableId), false, 'règle officielle entre inconnus');
+    for (const s of [seul, sans, hote, invite, enLigne]) s.close();
   } finally {
     await server.close();
   }

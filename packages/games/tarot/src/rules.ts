@@ -31,7 +31,13 @@ import {
  *    plus le Petit au bout (10 × contrat) et les poignées (non multipliées) ;
  *  - à 4, le preneur marque trois fois la valeur ; à 5, deux fois (le partenaire une fois),
  *    ou quatre fois s'il est seul ;
- *  - poignées : 10 / 13 / 15 atouts à 4 joueurs, 8 / 10 / 13 à 5 (+20 / +30 / +40).
+ *  - poignées : 10 / 13 / 15 atouts à 4 joueurs, 8 / 10 / 13 à 5 (+20 / +30 / +40) ;
+ *  - chelem (tous les plis) : +400 annoncé et réussi, +200 réussi sans annonce, −200 annoncé et
+ *    manqué, +200 à chaque défenseur si c'est la défense ; non multiplié. L'annonce, faite après
+ *    l'écart, donne l'entame au preneur ;
+ *  - au dernier pli d'un chelem, l'Excuse l'emporte, et le Petit mené à l'avant-dernier compte
+ *    comme au bout ;
+ *  - misères (d'atout, de têtes) : variante facultative, absente du règlement de la FFT.
  *
  * L'écart se fait carte par carte (un coup par carte) : c'est ce qui permet au contrat de
  * rester « un coup = un choix » et au bot de raisonner dessus, sans rien changer au résultat.
@@ -52,14 +58,31 @@ const POIGNEES: Record<number, readonly (readonly [number, number])[]> = {
   4: [[10, 20], [13, 30], [15, 40]],
   5: [[8, 20], [10, 30], [13, 40]],
 };
+export const CHELEM_ANNONCE = 400;
+export const CHELEM = 200;
+/** Ce que chaque autre joueur donne à celui qui annonce une misère. */
+export const MISERE = 10;
+/** Les variantes qu'une table peut choisir ; sans elles, le règlement de la FFT. */
+export const VARIANTS: readonly string[] = ['miseres'];
 
-export type Phase = 'bidding' | 'callKing' | 'ecart' | 'play' | 'over';
+/** « chelem » : écart fait, chien réglé, le preneur annonce un chelem ou lance le jeu. */
+export type Phase = 'bidding' | 'callKing' | 'ecart' | 'chelem' | 'play' | 'over';
+
+/** Misère d'atout : ni atout, ni Excuse. Misère de têtes : ni figure, ni bout. */
+export type MisereKind = 'atout' | 'tetes';
+
+export interface Misere {
+  readonly seat: number;
+  readonly kind: MisereKind;
+}
 
 export type Move =
   | { readonly type: 'bid'; readonly bid: Bid }
   | { readonly type: 'call'; readonly suit: Suit; readonly value: CallValue }
   | { readonly type: 'discard'; readonly card: Card }
+  | { readonly type: 'chelem'; readonly announce: boolean }
   | { readonly type: 'poignee' }
+  | { readonly type: 'misere' }
   | { readonly type: 'play'; readonly card: Card };
 
 export interface TrickCard {
@@ -97,6 +120,8 @@ export type LastEvent =
   | { readonly type: 'bid'; readonly seat: number; readonly bid: Bid }
   | { readonly type: 'call'; readonly seat: number; readonly card: Card }
   | { readonly type: 'ecart-done'; readonly seat: number }
+  | { readonly type: 'chelem'; readonly seat: number }
+  | { readonly type: 'misere'; readonly seat: number; readonly kinds: readonly MisereKind[] }
   | { readonly type: 'poignee'; readonly seat: number; readonly count: number; readonly bonus: number }
   | { readonly type: 'partner'; readonly seat: number }
   | { readonly type: 'trick'; readonly winner: number };
@@ -112,6 +137,10 @@ export interface DonneResult {
   readonly won: boolean;
   readonly petitAuBout: number;
   readonly poignees: number;
+  /** Prime ou amende de chelem, vue de l'attaque (0 sans chelem). */
+  readonly chelem: number;
+  readonly chelemAnnounced: boolean;
+  readonly miseres: readonly Misere[];
   readonly value: number;
   readonly deltas: readonly number[];
   readonly calledCard: Card | null;
@@ -155,6 +184,11 @@ export interface TarotState {
   /** Par siège, ce dont il s'est montré dépourvu (« ♠ », « A » pour l'atout) : sert au bot, jamais aux règles. */
   readonly voids: readonly (readonly string[])[];
   readonly poignees: readonly Poignee[];
+  /** Le preneur a annoncé le chelem. */
+  readonly chelemAnnounced: boolean;
+  /** La table joue avec les misères (variante). */
+  readonly withMiseres: boolean;
+  readonly miseres: readonly Misere[];
   readonly scores: readonly number[];
   readonly roundOver: boolean;
   readonly result: DonneResult | null;
@@ -201,6 +235,11 @@ export interface TarotView {
   readonly poignees: readonly Poignee[];
   /** Niveau de poignée annonçable par ce siège maintenant, ou null. */
   readonly myPoignee: { readonly count: number; readonly bonus: number } | null;
+  readonly chelemAnnounced: boolean;
+  readonly withMiseres: boolean;
+  readonly miseres: readonly Misere[];
+  /** Misères annonçables par ce siège maintenant. */
+  readonly myMiseres: readonly MisereKind[];
   readonly scores: readonly number[];
   readonly roundOver: boolean;
   readonly result: DonneResult | null;
@@ -259,9 +298,29 @@ export function poigneeLevel(seats: number, hand: readonly Card[]): { count: num
   return best;
 }
 
+export function miseresOf(hand: readonly Card[]): MisereKind[] {
+  const out: MisereKind[] = [];
+  if (hand.every((c) => c.t === 'c')) out.push('atout');
+  if (hand.every((c) => !isBout(c) && !isTete(c))) out.push('tetes');
+  return out;
+}
+
+function isTete(c: Card): boolean {
+  return c.t === 'c' && c.rank >= 11;
+}
+
+/** Le camp qui a remporté tous les plis joués jusqu'ici, s'il y en a un. */
+function campDeTousLesPlis(state: TarotState): 'A' | 'D' | null {
+  if (state.tricks.length === 0 || state.tricks.length !== state.tricksPlayed) return null;
+  const camp = teamOf(state, (state.tricks[0] as Trick).winner);
+  return state.tricks.every((p) => teamOf(state, p.winner) === camp) ? camp : null;
+}
+
 // ---------- la donne ----------
 
-function deal(seats: number, dealer: number, rng: Rng, base: Pick<TarotState, 'roundNumber' | 'totalRounds' | 'scores' | 'history'>, lastEvent: LastEvent | null): TarotState {
+type Base = Pick<TarotState, 'roundNumber' | 'totalRounds' | 'scores' | 'history' | 'withMiseres'>;
+
+function deal(seats: number, dealer: number, rng: Rng, base: Base, lastEvent: LastEvent | null): TarotState {
   const deck = shuffle(buildDeck(), rng);
   const handSize = handSizeFor(seats);
   const chienSize = chienSizeFor(seats);
@@ -298,6 +357,9 @@ function deal(seats: number, dealer: number, rng: Rng, base: Pick<TarotState, 'r
     played: [],
     voids: hands.map(() => []),
     poignees: [],
+    chelemAnnounced: false,
+    withMiseres: base.withMiseres,
+    miseres: [],
     scores: [...base.scores],
     roundOver: false,
     result: null,
@@ -313,23 +375,24 @@ export function hasPetitSec(hand: readonly Card[]): boolean {
 }
 
 /** Donne, puis redonne (donneur suivant) tant qu'une main a le Petit sec. */
-function dealValid(seats: number, dealer: number, rng: Rng, base: Pick<TarotState, 'roundNumber' | 'totalRounds' | 'scores' | 'history'>, lastEvent: LastEvent | null): TarotState {
+function dealValid(seats: number, dealer: number, rng: Rng, base: Base, lastEvent: LastEvent | null): TarotState {
   let s = deal(seats, dealer, rng, base, lastEvent);
   let guard = 0;
   while (s.hands.some(hasPetitSec) && guard++ < 50) s = deal(seats, (s.dealer + 1) % seats, rng, base, { type: 'redeal', reason: 'petit-sec' });
   return s;
 }
 
-export function createRound(seats: number, rng: Rng, previous?: TarotState): TarotState {
+export function createRound(seats: number, rng: Rng, previous?: TarotState, variants: readonly string[] = []): TarotState {
   if (previous) {
     return dealValid(seats, (previous.dealer + 1) % seats, rng, {
       roundNumber: previous.roundNumber + 1,
       totalRounds: previous.totalRounds,
       scores: previous.scores,
       history: previous.history,
+      withMiseres: previous.withMiseres,
     }, null);
   }
-  return dealValid(seats, rng.int(seats), rng, { roundNumber: 1, totalRounds: MATCH_ROUNDS, scores: new Array<number>(seats).fill(0), history: [] }, null);
+  return dealValid(seats, rng.int(seats), rng, { roundNumber: 1, totalRounds: MATCH_ROUNDS, scores: new Array<number>(seats).fill(0), history: [], withMiseres: variants.includes('miseres') }, null);
 }
 
 // ---------- légalité ----------
@@ -338,7 +401,8 @@ export function currentSeat(state: TarotState): number | null {
   switch (state.phase) {
     case 'bidding': return state.bidTurn;
     case 'callKing':
-    case 'ecart': return state.preneur;
+    case 'ecart':
+    case 'chelem': return state.preneur;
     case 'play': return state.current;
     case 'over': return null;
   }
@@ -405,8 +469,11 @@ export function legalMoves(state: TarotState, seat: number): Move[] {
     }
     case 'ecart':
       return legalDiscards(state).map((card) => ({ type: 'discard', card }));
+    case 'chelem':
+      return [{ type: 'chelem', announce: false }, { type: 'chelem', announce: true }];
     case 'play': {
       const moves: Move[] = legalCards(state, seat).map((card) => ({ type: 'play', card }));
+      if (announceableMiseres(state, seat).length) moves.unshift({ type: 'misere' });
       if (canAnnouncePoignee(state, seat)) moves.unshift({ type: 'poignee' });
       return moves;
     }
@@ -423,6 +490,14 @@ export function canAnnouncePoignee(state: TarotState, seat: number): boolean {
   return poigneeLevel(state.seats, hand) !== null;
 }
 
+/** Les misères que ce siège peut annoncer : avant sa première carte, et à une table qui les joue. */
+export function announceableMiseres(state: TarotState, seat: number): MisereKind[] {
+  if (!state.withMiseres || state.phase !== 'play') return [];
+  const hand = state.hands[seat] ?? [];
+  if (hand.length !== state.totalTricks || state.miseres.some((m) => m.seat === seat)) return [];
+  return miseresOf(hand);
+}
+
 export function forcedMove(state: TarotState, seat: number): Move | null {
   const legal = legalMoves(state, seat);
   // Une seule carte jouable (et pas de poignée à décider) : le socle la pose pour un humain.
@@ -435,13 +510,17 @@ export function moveKey(m: Move): string {
     case 'bid': return `bid:${m.bid}`;
     case 'call': return `call:${m.value}${m.suit}`;
     case 'discard': return `discard:${cardKey(m.card)}`;
+    case 'chelem': return m.announce ? 'chelem:1' : 'chelem:0';
     case 'poignee': return 'poignee';
+    case 'misere': return 'misere';
     case 'play': return `play:${cardKey(m.card)}`;
   }
 }
 
 export function parseMoveKey(key: string): Move | null {
   if (key === 'poignee') return { type: 'poignee' };
+  if (key === 'misere') return { type: 'misere' };
+  if (key === 'chelem:0' || key === 'chelem:1') return { type: 'chelem', announce: key === 'chelem:1' };
   const [kind, rest] = key.split(':');
   if (kind === 'bid') {
     const b = Number(rest);
@@ -467,7 +546,12 @@ export function applyMove(state: TarotState, seat: number, move: Move, rng: Rng)
     case 'bid': return applyBid(state, seat, move.bid, rng);
     case 'call': return applyCall(state, seat, move.suit, move.value);
     case 'discard': return applyDiscard(state, seat, move.card);
+    case 'chelem': return applyChelem(state, seat, move.announce);
     case 'poignee': return applyPoignee(state, seat);
+    case 'misere': {
+      const kinds = announceableMiseres(state, seat);
+      return { ...state, miseres: [...state.miseres, ...kinds.map((kind) => ({ seat, kind }))], lastEvent: { type: 'misere', seat, kinds } };
+    }
     case 'play': return applyPlay(state, seat, move.card);
   }
 }
@@ -504,11 +588,8 @@ function applyCall(state: TarotState, seat: number, suit: Suit, value: CallValue
 }
 
 function proceedToChien(state: TarotState): TarotState {
-  const lead = (state.dealer + 1) % state.seats;
-  if (state.bestBid > LAST_BID_WITH_CHIEN) {
-    // Garde Sans / Garde Contre : le chien reste fermé.
-    return { ...state, phase: 'play', leadSeat: lead, current: lead, trick: [] };
-  }
+  // Garde Sans / Garde Contre : le chien reste fermé.
+  if (state.bestBid > LAST_BID_WITH_CHIEN) return { ...state, phase: 'chelem' };
   const hands = state.hands.map((h, i) => (i === state.preneur ? sortHand([...h, ...state.chien]) : h));
   return { ...state, phase: 'ecart', hands };
 }
@@ -517,8 +598,16 @@ function applyDiscard(state: TarotState, seat: number, card: Card): TarotState {
   const hands = state.hands.map((h, i) => (i === seat ? without(h, card) : h));
   const ecart = [...state.ecart, card];
   if (ecart.length < state.chienSize) return { ...state, hands, ecart };
-  const lead = (state.dealer + 1) % state.seats;
-  return { ...state, hands, ecart, phase: 'play', leadSeat: lead, current: lead, trick: [], lastEvent: { type: 'ecart-done', seat } };
+  return { ...state, hands, ecart, phase: 'chelem', lastEvent: { type: 'ecart-done', seat } };
+}
+
+/**
+ * Le preneur lance le jeu, ou annonce le chelem. La question se pose à chaque donne, même quand
+ * le chelem est hors de portée : ne la poser qu'aux belles mains les trahirait aux autres.
+ */
+function applyChelem(state: TarotState, seat: number, announce: boolean): TarotState {
+  const lead = announce ? seat : (state.dealer + 1) % state.seats; // l'annonce donne l'entame
+  return { ...state, phase: 'play', chelemAnnounced: announce, leadSeat: lead, current: lead, trick: [], lastEvent: announce ? { type: 'chelem', seat } : state.lastEvent };
 }
 
 function applyPoignee(state: TarotState, seat: number): TarotState {
@@ -591,13 +680,18 @@ function resolveTrick(state: TarotState): TarotState {
   if (winner < 0) winner = trick[0]?.seat ?? state.leadSeat;
 
   const isLast = state.tricksPlayed === state.totalTricks - 1;
+  // Un camp qui a fait tous les plis précédents et garde l'Excuse pour la fin remporte le dernier
+  // avec elle : sans cette exception, la détenir rendrait le chelem impossible.
+  const excuse = isLast ? trick.find((t) => t.card.t === 'e') : undefined;
+  const excuseGagne = excuse !== undefined && campDeTousLesPlis(state) === teamOf(state, excuse.seat);
+  if (excuseGagne) winner = excuse.seat;
   const won = state.won.map((w) => [...w]);
   let excuseInfo = state.excuseInfo;
   for (const t of trick) {
     if (t.card.t === 'e' && !isLast) {
       (won[t.seat] as Card[]).push(t.card);
       excuseInfo = { owner: t.seat, trickWinner: winner };
-    } else if (t.card.t === 'e') {
+    } else if (t.card.t === 'e' && !excuseGagne) {
       // Au dernier pli, l'Excuse est perdue : elle passe au camp adverse, même quand le pli
       // revient à un partenaire de celui qui l'a jouée.
       const camp = teamOf(state, t.seat);
@@ -657,11 +751,21 @@ function scoreRound(state: TarotState): TarotState {
   const won = diff >= 0;
   const mult = BID_MULT[state.bestBid];
 
-  // Petit au bout : le camp qui remporte le dernier pli avec le Petit dedans.
+  // Petit au bout : le camp qui remporte le dernier pli avec le Petit dedans. Quand l'Excuse a
+  // fini un chelem, le Petit mené à l'avant-dernier pli compte aussi.
+  const chelemDe = state.tricks.length === state.totalTricks ? campDeTousLesPlis(state) : null;
+  const avecPetit = (p: Trick | null | undefined): boolean => p?.cards.some((t) => t.card.t === 'a' && t.card.rank === 1) ?? false;
+  const finiParExcuse = chelemDe !== null && state.lastTrick?.cards.some((t) => t.card.t === 'e' && t.seat === state.lastTrick?.winner);
   let petit = 0;
-  if (state.lastTrick && state.lastTrick.cards.some((t) => t.card.t === 'a' && t.card.rank === 1)) {
+  if (state.lastTrick && (avecPetit(state.lastTrick) || (finiParExcuse && avecPetit(state.tricks[state.tricks.length - 2])))) {
     petit = teamOf(state, state.lastTrick.winner) === 'A' ? 10 : -10;
   }
+
+  // Le chelem, vu de l'attaque ; ni multiplié par le contrat, ni lié à sa réussite.
+  let chelem = 0;
+  if (chelemDe === 'A') chelem = state.chelemAnnounced ? CHELEM_ANNONCE : CHELEM;
+  else if (state.chelemAnnounced) chelem = -CHELEM;
+  if (chelemDe === 'D') chelem -= CHELEM;
 
   const poigneeSum = state.poignees.reduce((s, p) => s + p.bonus, 0);
   const sign = won ? 1 : -1;
@@ -670,7 +774,7 @@ function scoreRound(state: TarotState): TarotState {
   // s'arrondit au point supérieur avant d'être multiplié. 40,5 pour 41, c'est chuter d'un point ;
   // arrondir après la multiplication perdait ce point, ou le divisait par deux.
   const gap = Math.ceil(Math.abs(diff));
-  const value = (base + gap) * mult * sign + petit * mult + poigneeSum * sign;
+  const value = (base + gap) * mult * sign + petit * mult + poigneeSum * sign + chelem;
 
   const deltas: number[] = [];
   if (state.seats === 4) {
@@ -683,6 +787,8 @@ function scoreRound(state: TarotState): TarotState {
       else deltas.push(-value);
     }
   }
+  // Une misère se règle entre joueurs, quel que soit le camp : chacun des autres donne 10 points.
+  for (const m of state.miseres) for (let i = 0; i < state.seats; i++) deltas[i] = (deltas[i] ?? 0) + (i === m.seat ? MISERE * (state.seats - 1) : -MISERE);
   const scores = state.scores.map((s, i) => s + (deltas[i] ?? 0));
 
   const result: DonneResult = {
@@ -695,6 +801,9 @@ function scoreRound(state: TarotState): TarotState {
     won,
     petitAuBout: petit * mult,
     poignees: poigneeSum * sign,
+    chelem,
+    chelemAnnounced: state.chelemAnnounced,
+    miseres: state.miseres,
     value,
     deltas,
     calledCard: state.calledCard,
@@ -763,6 +872,10 @@ export function view(state: TarotState, seat: number): TarotView {
     totalTricks: state.totalTricks,
     poignees: state.poignees,
     myPoignee: canAnnouncePoignee(state, seat) ? poigneeLevel(state.seats, state.hands[seat] ?? []) : null,
+    chelemAnnounced: state.chelemAnnounced,
+    withMiseres: state.withMiseres,
+    miseres: state.miseres,
+    myMiseres: state.phase === 'play' && state.current === seat ? announceableMiseres(state, seat) : [],
     scores: state.scores,
     roundOver: state.roundOver,
     result: state.result,
@@ -783,7 +896,7 @@ export function view(state: TarotState, seat: number): TarotView {
  *    l'écart ; ses atouts n'y sont que s'ils ont été montrés) ou dans l'écart ;
  *  - l'écart que le siège n'a pas fait ne contient ni Roi, ni bout, ni d'autre atout que
  *    ceux montrés ; le chien fermé (Garde sans, Garde contre) peut contenir n'importe quoi ;
- *  - chaque main respecte les renonces observées ;
+ *  - chaque main respecte les renonces observées et les misères annoncées ;
  *  - à cinq, le partenaire n'est connu que si la carte appelée est tombée, si elle était
  *    dans le chien montré, ou si ce siège la tient — sinon il suit la carte dans ce monde.
  */
@@ -839,6 +952,10 @@ export function determinize(state: TarotState, seat: number, rng: Rng): TarotSta
     if (chienMontre.has(cardKey(c)) && place !== pile && others[place] !== preneur) return false;
     if (place === pile) return pileAdmet(c);
     const voids = state.voids[others[place] as number] ?? [];
+    for (const m of state.miseres) {
+      if (m.seat !== others[place]) continue;
+      if (m.kind === 'atout' ? c.t !== 'c' : isBout(c) || isTete(c)) return false;
+    }
     return c.t === 'e' || (c.t === 'a' ? !voids.includes('A') : !voids.includes(c.suit));
   };
   const placed = repartir(pool, contenances, admis, rng) ?? (repartir(pool, contenances, () => true, rng) as Card[][]);
@@ -968,6 +1085,21 @@ function botDiscard(state: TarotState, legal: readonly Move[]): Move {
   return { type: 'discard', card: sorted[0] as Card };
 }
 
+/**
+ * Le bot n'annonce un chelem qu'à coup sûr, ou presque : les deux plus gros atouts, assez
+ * d'atouts pour épuiser ceux des autres, et des couleurs sans perdante. Manqué, il coûte 200.
+ */
+function botChelem(state: TarotState, seat: number): Move {
+  const hand = state.hands[seat] ?? [];
+  const atouts = hand.flatMap((c) => (c.t === 'a' ? [c.rank] : []));
+  const maitre = atouts.includes(21) && atouts.includes(20) && atouts.length >= (state.seats === 5 ? 11 : 13);
+  const perdante = SUITS.some((suit) => {
+    const rangs = hand.flatMap((c) => (c.t === 'c' && c.suit === suit ? [c.rank] : [])).sort((a, b) => b - a);
+    return rangs.some((r, i) => r !== 14 - i);
+  });
+  return { type: 'chelem', announce: maitre && !perdante };
+}
+
 function botPlay(state: TarotState, seat: number, legalMovesList: readonly Move[]): Move {
   const hand = state.hands[seat] ?? [];
   const legal = legalMovesList.flatMap((m) => (m.type === 'play' ? [m.card] : []));
@@ -979,7 +1111,11 @@ function botPlay(state: TarotState, seat: number, legalMovesList: readonly Move[
 
   // 1. L'Excuse perdue au dernier pli : on la joue au plus tard à l'avant-dernier.
   const excuse = legal.find((c) => c.t === 'e') ?? null;
-  if (excuse && tricksRemaining === 2) choice = excuse;
+  //    Sauf si son camp a fait tous les plis : elle remportera le dernier, et le chelem avec.
+  //    À cinq, tant que le partenaire est caché, le bot ne sait pas qui est de son camp.
+  const campsConnus = state.seats === 4 || state.partnerRevealed;
+  const versChelem = campsConnus && campDeTousLesPlis(state) === teamOf(state, seat);
+  if (excuse && tricksRemaining === 2 && !versChelem) choice = excuse;
 
   const safe = legal.filter((c) => c.t !== 'e' && !(c.t === 'a' && c.rank === 1));
   const noExcuse = legal.filter((c) => c.t !== 'e');
@@ -1032,8 +1168,11 @@ export function botMove(state: TarotState, seat: number, legal: readonly Move[],
     case 'bidding': return botBid(state, seat);
     case 'callKing': return botCall(state, seat, rng);
     case 'ecart': return botDiscard(state, legal);
+    case 'chelem': return botChelem(state, seat);
     case 'play': {
-      if (legal.some((m) => m.type === 'poignee')) return { type: 'poignee' }; // annonce automatique
+      // Annonces automatiques.
+      if (legal.some((m) => m.type === 'poignee')) return { type: 'poignee' };
+      if (legal.some((m) => m.type === 'misere')) return { type: 'misere' };
       // Au niveau facile, le bot enchérit et écarte avec bon sens, mais joue une fois sur deux
       // une carte permise au hasard : il gâche des points et des plis, sans jamais tricher.
       const cartes = legal.filter((m) => m.type === 'play');
@@ -1055,7 +1194,7 @@ export function roundSummary(state: TarotState): RoundSummary {
   return {
     perSeat: state.scores.map((total, i) => ({ roundPoints: r?.deltas[i] ?? 0, total, detail: r ? { role: i === r.preneur ? 'preneur' : i === r.partner ? 'partenaire' : 'defense' } : null })),
     roundWinner: r ? (r.won ? r.preneur : null) : null,
-    label: r ? `${BID_LABELS[r.bid]} — {${r.preneur}}${r.partner !== null && r.partner !== r.preneur ? ` & {${r.partner}}` : ''}` : undefined,
+    label: r ? `${BID_LABELS[r.bid]} — {${r.preneur}}${r.partner !== null && r.partner !== r.preneur ? ` & {${r.partner}}` : ''}${r.chelem === 0 ? '' : r.chelem < 0 && r.chelemAnnounced ? ' · Chelem manqué' : ' · Chelem'}` : undefined,
   };
 }
 
@@ -1069,6 +1208,7 @@ export function achievements(state: TarotState, seat: number, ctx: AchievementCo
     if (r.petitAuBout !== 0 && (r.petitAuBout > 0) === attaque) out.push('petit-au-bout');
     if (state.poignees.some((p) => p.seat === seat && p.count >= 13)) out.push('grande-poignee');
     if (!attaque && !r.won && r.bid >= 3) out.push('defense-de-fer');
+    if (attaque ? r.chelem > 0 : campDeTousLesPlis(state) === 'D') out.push('chelem');
   }
   if (ctx.matchOver && ctx.wonMatch) out.push('maitre-du-tarot');
   return out;
@@ -1084,6 +1224,7 @@ export const META: GameMeta = { id: 'tarot', nameKey: 'games.tarot.name', seatCo
 export const tarot: GameDefinition<TarotState, Move, TarotView> = {
   id: 'tarot',
   seatCounts: [4, 5],
+  variants: VARIANTS,
   timings: { botDelay: 1300, forcedDelay: 1500, afkTimeout: 150_000 },
   createRound,
   currentSeat,

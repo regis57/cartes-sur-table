@@ -88,6 +88,15 @@ vit une seule fois, dans le socle ou dans la salle.
 - **Le parcours**, enfin, est entièrement dans `salle.ts` : modes, file, table privée,
   niveau, règles, réactions, menu, marque, fin de manche, reprise après coupure.
 
+## Les variantes
+
+Un jeu applique la règle officielle. S'il existe un usage répandu qui s'en écarte (les misères au
+tarot), il le déclare dans `variants` ; l'hôte d'une table solo ou privée peut le cocher, et
+`createRound` le reçoit à la première manche, puis le porte d'une manche à l'autre. Le serveur ne
+retient que les codes déclarés par le jeu, et n'en passe aucun aux parties publiques : des inconnus
+doivent pouvoir s'asseoir sans demander quelle règle on joue. Les invités d'une table privée la
+lisent dans la salle d'attente.
+
 ## Revoir les plis, rejouer la donne
 
 - **Les plis.** Un jeu de levées garde `tricks` dans son état, mais sa vue ne les donne tous qu'une

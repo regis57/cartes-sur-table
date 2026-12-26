@@ -140,6 +140,8 @@
 
 /* Téléphone couché : le pli s'aplatit encore, le chien tient sur une ligne discrète. */
 @media (orientation: landscape) and (max-height: 520px) {
+  /* Le temps d'annoncer une poignée ou une misère, le compteur de plis laisse sa ligne au bouton. */
+  .tarot .centre:has(.choix > .btn) .compteur-plis { display: none; }
   .pli { height: calc(var(--carte-h, 104px) * 1.15); }
   /* Pendant les enchères, le bandeau de statut et les bulles disent déjà qui a dit quoi :
      sur un écran aussi bas, le rappel au centre et le compteur cèdent la place aux cartes. */
