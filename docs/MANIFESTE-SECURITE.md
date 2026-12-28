@@ -53,7 +53,8 @@ version elle est devenue vraie. Le détail des contrôles automatiques est dans
 - CSP `default-src 'none'`, aucun script en ligne, aucune ressource tierce, aucun CDN.
   HSTS, `nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`.
 - Adresse du joueur lue dans `CF-Connecting-IP` seulement, pour limiter les abus en
-  mémoire ; jamais écrite.
+  mémoire ; jamais écrite. En IPv6, la limite porte sur l'abonné (les 64 premiers bits),
+  pas sur l'adresse, qu'il peut changer à volonté.
 - Au bord du réseau, devant le tunnel : limitation de débit par adresse sur le chemin
   temps réel, contournement du cache pour tout ce qui est vivant, protection DDoS et jeu
   de règles managé actifs, contrôle d'intégrité du navigateur. Les options de
