@@ -126,7 +126,8 @@ export function parseAllowedOrigins(envValue: string | undefined): string[] {
  *  - 'none'       : l'adresse de la socket (aucun proxy devant)
  *  - 'cloudflare' : `CF-Connecting-IP`, que Cloudflare écrit lui-même et qu'un client
  *                   ne peut pas forger à travers le tunnel
- *  - 'xff'        : premier élément de `X-Forwarded-For` (proxy de confiance local, Caddy/nginx)
+ *  - 'xff'        : dernier élément de `X-Forwarded-For`, celui qu'ajoute le proxy de confiance local
+ *                   (Caddy, nginx) ; tout ce qui le précède est écrit par le client, donc falsifiable
  */
 export type TrustProxy = 'none' | 'cloudflare' | 'xff';
 
@@ -150,11 +151,34 @@ export function getClientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>, tr
   } else if (trust === 'xff') {
     const xff = req.headers['x-forwarded-for'];
     if (typeof xff === 'string') {
-      const first = (xff.split(',')[0] ?? '').trim();
-      if (plausibleIp(first)) return first;
+      const last = (xff.split(',').at(-1) ?? '').trim();
+      if (plausibleIp(last)) return last;
     }
   }
   return req.socket?.remoteAddress || 'unknown';
+}
+
+/**
+ * Ce qui désigne une connexion à Internet, pour les limites : une adresse IPv4 entière, ou
+ * les 64 premiers bits d'une adresse IPv6. Un abonné IPv6 reçoit des milliards d'adresses :
+ * comptées une à une, il lui suffisait d'en changer à chaque demande pour n'atteindre
+ * aucune limite. Une IPv4 écrite en IPv6 (`::ffff:1.2.3.4`) reste une IPv4.
+ */
+export function networkOf(ip: string): string {
+  const address = ip.toLowerCase().replace(/%.*$/, '');
+  const mapped = /^(?:0{0,4}:){2,6}ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(address);
+  if (mapped) return mapped[1] as string;
+  if (!address.includes(':')) return address;
+  const [head = '', tail] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
+/** La clé des compteurs par adresse : qui demande, tel que le proxy de confiance le voit. */
+export function clientKey(req: Pick<IncomingMessage, 'headers' | 'socket'>, trust: TrustProxy): string {
+  return networkOf(getClientIp(req, trust));
 }
 
 /**
@@ -200,13 +224,13 @@ export function securityHeaders(opts: { hsts: boolean }) {
   };
 }
 
-/** Limiteur HTTP simple par IP (fenêtre fixe), pour les fichiers statiques et l'API de profil. */
+/** Limiteur HTTP simple par connexion à Internet (fenêtre fixe), pour les fichiers statiques et l'API de profil. */
 export function httpRateLimit(opts: { windowMs: number; max: number; trust: TrustProxy }) {
   const hits = new Map<string, number>();
   const timer = setInterval(() => hits.clear(), opts.windowMs);
   timer.unref();
   return function httpRateLimitMiddleware(req: IncomingMessage, res: ServerResponse, next: Next): void {
-    const ip = getClientIp(req, opts.trust);
+    const ip = clientKey(req, opts.trust);
     const count = (hits.get(ip) ?? 0) + 1;
     hits.set(ip, count);
     if (count > opts.max) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Socket } from 'node:net';
 import {
   sanitizeName, isValidTableId, isValidInviteCode, isValidProfileToken, isValidRejoinKey,
-  createRateLimiter, isOriginAllowed, parseAllowedOrigins, getClientIp, parseTrustProxy, CSP,
+  createRateLimiter, isOriginAllowed, parseAllowedOrigins, getClientIp, networkOf, parseTrustProxy, CSP,
 } from '../src/security.ts';
 
 test('sanitizeName : HTML, contrôle, bidi, longueur, vide, non-chaîne', () => {
@@ -59,7 +59,7 @@ test('getClientIp : cloudflare, xff, aucun proxy, valeurs forgées', () => {
   const req = (headers: Record<string, string>) => ({ headers, socket });
   assert.equal(getClientIp(req({ 'cf-connecting-ip': '203.0.113.5', 'x-forwarded-for': '1.1.1.1' }), 'cloudflare'), '203.0.113.5');
   assert.equal(getClientIp(req({ 'x-forwarded-for': '1.1.1.1' }), 'cloudflare'), '10.0.0.9', 'sans CF-Connecting-IP on retombe sur la socket');
-  assert.equal(getClientIp(req({ 'x-forwarded-for': '198.51.100.7, 10.0.0.1' }), 'xff'), '198.51.100.7');
+  assert.equal(getClientIp(req({ 'x-forwarded-for': '1.1.1.1, 198.51.100.7' }), 'xff'), '198.51.100.7', 'le dernier élément, écrit par le proxy ; le premier vient du client');
   assert.equal(getClientIp(req({ 'x-forwarded-for': '<script>' }), 'xff'), '10.0.0.9');
   assert.equal(getClientIp(req({ 'cf-connecting-ip': '203.0.113.5' }), 'none'), '10.0.0.9');
   assert.equal(parseTrustProxy('cloudflare'), 'cloudflare');
@@ -78,4 +78,19 @@ test('sanitizeName : un pseudo fait de caractères invisibles retombe sur le nom
   assert.equal(sanitizeName('ﾠᅟᅠ'), 'Joueur');
   assert.equal(sanitizeName('Annaㅤ'), 'Anna');
   assert.equal(sanitizeName('Zoé'), 'Zoé');
+});
+
+test('networkOf : une IPv4 entière, le /64 d\'une IPv6, quelle que soit son écriture', () => {
+  const cases: Record<string, string> = {
+    '203.0.113.5': '203.0.113.5',
+    '::ffff:203.0.113.5': '203.0.113.5',
+    '0:0:0:0:0:ffff:203.0.113.5': '203.0.113.5',
+    '2001:db8:1:2:3:4:5:6': '2001:db8:1:2::/64',
+    '2001:0DB8:0001:0002::9': '2001:db8:1:2::/64',
+    '2001:db8::1': '2001:db8:0:0::/64',
+    '::1': '0:0:0:0::/64',
+    'fe80::1%eth0': 'fe80:0:0:0::/64',
+    unknown: 'unknown',
+  };
+  for (const [ip, network] of Object.entries(cases)) assert.equal(networkOf(ip), network, ip);
 });

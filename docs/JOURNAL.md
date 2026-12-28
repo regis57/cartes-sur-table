@@ -6,6 +6,20 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.11.2"></a>
+## 0.11.2 — 28 décembre 2026
+
+**Changer d'adresse à chaque demande ne permet plus de contourner les limites du site.**
+
+Corrigé
+- **Limites par adresse** (création de profil, passkeys, pages, connexions de jeu) : en IPv6, un abonné reçoit des milliards d'adresses, et chacune avait son propre compteur. Il suffisait d'en changer à chaque demande pour créer autant de profils qu'on voulait : 40 sur 40 à l'essai, pour une limite de dix par heure. Les compteurs portent maintenant sur les 64 premiers bits, qui désignent l'abonné. Rien ne change en IPv4.
+- **Installation derrière un proxy local** (`TRUST_PROXY=1`, ce qui n'est pas le cas du site) : l'adresse retenue était la première de `X-Forwarded-For`, que le visiteur écrit lui-même. C'est maintenant la dernière, celle qu'ajoute le proxy.
+
+Ajouté
+- **Des attaques connues, rejouées à chaque version** contre le vrai serveur : adresses changées ou inventées, connexion de jeu ouverte depuis un autre site, requête glissée dans une autre, en-têtes falsifiés, corps piégés. Les autres familles d'attaques courantes (SAML, GraphQL, JWT, modèles de page, XML) ne s'appliquent pas : le site n'utilise rien de tout cela.
+
+---
+
 <a name="v0.11.1"></a>
 ## 0.11.1 — 26 décembre 2026
 

@@ -103,8 +103,9 @@ dans la chaîne d'approvisionnement pour une fonction de 300 lignes.
 | Bots | **en pause dès qu'aucun humain** n'est à la table | `table.ts` (`humansPresent === 0`) |
 | Espace de noms Socket.io par défaut | refusé | `app.ts` (`io.of('/')`) |
 | Adresse du client derrière Cloudflare | `CF-Connecting-IP` uniquement, jamais `X-Forwarded-For` | `security.ts` `getClientIp` |
+| Ce que comptent les limites « par IP » | une adresse IPv4 entière, ou les 64 premiers bits d'une IPv6 : un abonné IPv6 dispose de milliards d'adresses, les compter une à une ne freinerait personne | `security.ts` `networkOf` ; tests `security.test.ts`, `attaques.test.ts` |
 
-Ce dernier point est à la fois sécurité et correction : sans lui, tous les joueurs
+Lire l'adresse dans `CF-Connecting-IP` est à la fois sécurité et correction : sans lui, tous les joueurs
 auraient l'adresse du tunnel et la limite par IP bloquerait le 11ᵉ joueur du site.
 
 ## 7. Exécution : l'image et le conteneur

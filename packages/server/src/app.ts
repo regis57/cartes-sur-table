@@ -11,7 +11,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import { Server, type Namespace, type Socket } from 'socket.io';
 import {
   Table, Matchmaking, PrivateTables, ProfileStore, pickBotNames, AVATAR_COUNT, VERSION,
-  securityHeaders, httpRateLimit, isOriginAllowed, getClientIp, createRateLimiter, sanitizeName,
+  securityHeaders, httpRateLimit, isOriginAllowed, clientKey, createRateLimiter, sanitizeName,
   isValidTableId, isValidInviteCode, isValidProfileToken, isValidRejoinKey, isPlainObject, isSmallInt,
   ChallengeStore, verifyRegistration, verifyAssertion, isB64url, b64urlEncode, ALG_ES256, ALG_RS256,
   type Seat, type Outbox, type LobbyEntry, type RegisteredGame, type RoundEndInfo, type BotLevel, type ClientToServer, type ServerToClient,
@@ -489,7 +489,7 @@ export function createApp(overrides: Partial<Config> = {}): AppHandle {
     }
 
     nsp.use((socket, next) => {
-      const ip = getClientIp(socket.request, cfg.trustProxy);
+      const ip = clientKey(socket.request, cfg.trustProxy);
       if ((connectionsPerIp.get(ip) ?? 0) >= cfg.maxConnPerIp) {
         next(new Error('too_many_connections'));
         return;
