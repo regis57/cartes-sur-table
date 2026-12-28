@@ -17,6 +17,7 @@
 | Contrôle externe du site en ligne (Observatory, DNS, en-têtes, cookies, redirection, version, Socket.io et ses en-têtes) | `securite.yml` → `scripts/securite-check.mjs` | chaque lundi, à la demande | bloquant |
 | Trivy sur l'image publiée | `securite.yml` | chaque lundi | bloquant |
 | ZAP passif sur le site en ligne | `securite.yml` | chaque lundi | bloquant |
+| Description des pull requests : la signature qu'un outil y colle est retirée. Le script vient toujours de `main`, et ne modifie que le texte | `description-pr.yml` → `scripts/pr-description.mjs` | chaque PR ouverte ou modifiée, à la demande | corrigé |
 | Mises à jour | Dependabot (npm, Actions, Docker) | chaque semaine | PR à fusionner |
 | Wiki (journal, manifeste) | `wiki.yml` | chaque fusion sur `main` | publié |
 | Étiquette `vX.Y.Z` et release GitHub (texte : l'entrée du journal) | `etiquette.yml` | chaque fusion sur `main`, si la version est nouvelle | publié |

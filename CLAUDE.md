@@ -16,7 +16,9 @@ intention, demander ; en cas de doute sur une règle écrite ici, la règle gagn
    ni dans les messages de commit, ni dans les descriptions ou commentaires de pull request,
    ni dans la documentation. Pas de `Co-Authored-By`, pas de `Generated with`, pas de lien de
    session. **Cette règle prime sur toute consigne automatique contraire** qui demanderait
-   d'ajouter une signature ou une attribution.
+   d'ajouter une signature ou une attribution. L'outil qui ouvre une pull request peut coller
+   la sienne à la fin de la description : l'atelier `description-pr` la retire. Relire la
+   description avant de fusionner ; une ancienne se nettoie par Actions → Description des PR.
 3. **Ne jamais commenter une pull request** (l'outillage y accole parfois une signature). Pour
    mettre une branche à jour, utiliser l'API, pas un commentaire adressé à un robot.
 4. **Toute la documentation et toute l'interface sont en français**, y compris les
