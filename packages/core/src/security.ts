@@ -165,7 +165,7 @@ export function getClientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>, tr
  * aucune limite. Une IPv4 écrite en IPv6 (`::ffff:1.2.3.4`) reste une IPv4.
  */
 export function networkOf(ip: string): string {
-  const address = ip.toLowerCase().replace(/%.*$/, '');
+  const address = ip.toLowerCase().split('%', 1)[0] ?? '';
   const mapped = /^(?:0{0,4}:){2,6}ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(address);
   if (mapped) return mapped[1] as string;
   if (!address.includes(':')) return address;
