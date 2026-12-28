@@ -1,0 +1,58 @@
+name: Description des PR
+
+# L'outil qui ouvre une pull request peut coller sa propre signature à la fin de la
+# description. L'auteur ne l'a pas écrite : ce contrôle la retire à l'ouverture et à chaque
+# modification, et nettoie les anciennes à la demande (Actions → Description des PR → Run workflow).
+#
+# Sécurité : le script vient toujours de `main`, jamais de la pull request, et la description
+# n'est qu'une donnée, lue par lui seul. L'événement est `pull_request` et non
+# `pull_request_target` : une proposition venue d'une copie du dépôt n'a pas le droit d'écrire,
+# elle est laissée de côté.
+on:
+  pull_request:
+    types: [opened, reopened, edited]
+  workflow_dispatch:
+    inputs:
+      numero:
+        description: "Numéro d'une pull request ; vide pour toutes"
+        default: ''
+      appliquer:
+        description: 'Réécrire vraiment. Décoché : simple liste de ce qui changerait'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: description-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  description:
+    name: description de la PR
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.actor != 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Retirer la signature
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENEMENT: ${{ github.event_name }}
+          NUMERO: ${{ github.event.pull_request.number || inputs.numero }}
+          APPLIQUER: ${{ github.event_name == 'pull_request' || inputs.appliquer }}
+        run: |
+          # La pull request qui apporte ce script : `main` ne l'a pas encore.
+          if [ ! -f scripts/pr-description.mjs ]; then echo "pas encore sur main : rien à faire"; exit 0; fi
+          args=(--toutes)
+          if [ -n "$NUMERO" ]; then args=(--pr "$NUMERO"); elif [ "$EVENEMENT" = "pull_request" ]; then exit 1; fi
+          if [ "$APPLIQUER" = "true" ]; then args+=(--appliquer); fi
+          node scripts/pr-description.mjs "${args[@]}"
