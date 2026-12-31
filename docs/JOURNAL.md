@@ -6,6 +6,16 @@ visible sur `/api/version` du site. Le journal est repris tel quel dans le wiki 
 
 ---
 
+<a name="v0.11.3"></a>
+## 0.11.3 — 31 décembre 2026
+
+**La bibliothèque qui porte les connexions de jeu est mise à jour, pour corriger deux failles publiées.**
+
+Corrigé
+- **`ws`** passe de 8.23.2 à 8.23.4. Deux avis de sécurité de gravité haute (GHSA-8862-65x6-997w et GHSA-25qv-j4h4-x525) décrivent comment des messages préparés exprès peuvent occuper le serveur au point de le bloquer. Cette bibliothèque arrive avec Socket.io, elle est donc utilisée par le site. Aucune règle de jeu ni aucun écran ne change.
+
+---
+
 <a name="v0.11.2"></a>
 ## 0.11.2 — 28 décembre 2026
 
