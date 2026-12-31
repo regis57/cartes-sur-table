@@ -38,9 +38,14 @@ jobs:
         env:
           HOST: ${{ inputs.host || 'jeuxdecartes.altiplume.com' }}
         run: |
-          node scripts/securite-check.mjs "$HOST" --strict | tee rapport.md
+          # Le code de sortie est gardé à part : un « | tee » le masquait, et un point
+          # sous l'attendu laissait le contrôle au vert.
+          code=0
+          node scripts/securite-check.mjs "$HOST" --strict > rapport.md || code=$?
+          cat rapport.md
           echo "## Contrôle de sécurité externe" >> "$GITHUB_STEP_SUMMARY"
           cat rapport.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
 
   image:
     name: image publiée (Trivy)
@@ -89,8 +94,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # Certains jours, Cloudflare (« Bot fight mode ») présente son défi aux machines de
+      # GitHub : ZAP lirait la page de Cloudflare, pas le site. Rien n'est alors mesuré, et
+      # on le dit ; tout autre refus reste un échec.
+      - name: Le site répond-il lui-même ?
+        id: sonde
+        env:
+          ZAP_CIBLE: https://${{ inputs.host || 'jeuxdecartes.altiplume.com' }}
+        run: node scripts/defi-cloudflare.mjs "$ZAP_CIBLE"
+
+      - name: Non mesuré cette fois
+        if: steps.sonde.outputs.defi == 'oui'
+        run: |
+          echo "::warning title=ZAP non mesuré::Cloudflare a présenté son défi anti-robot : le site en ligne n'a pas été visité."
+          {
+            echo "## OWASP ZAP — passif, site en ligne"
+            echo
+            echo "**Non mesuré** : Cloudflare a présenté son défi anti-robot à la machine de GitHub."
+            echo "L'image du site, elle, est visitée par ZAP à chaque PR et chaque lundi (\`zap.yml\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installer ZAP (release officielle, empreinte vérifiée)
+        if: steps.sonde.outputs.defi == 'non'
         run: |
           curl -fsSLo "$RUNNER_TEMP/zap.tgz" \
             "https://github.com/zaproxy/zaproxy/releases/download/v${ZAP_VERSION}/ZAP_${ZAP_VERSION}_Linux.tar.gz"
@@ -99,6 +128,7 @@ jobs:
           java -version
 
       - name: Visiter et lire (passif)
+        if: steps.sonde.outputs.defi == 'non'
         env:
           ZAP_CIBLE: https://${{ inputs.host || 'jeuxdecartes.altiplume.com' }}
           ZAP_RAPPORTS: ${{ runner.temp }}/rapports
@@ -109,7 +139,7 @@ jobs:
             -autorun "$GITHUB_WORKSPACE/.github/zap/plan.yaml"
 
       - name: Résumé
-        if: always()
+        if: always() && steps.sonde.outputs.defi == 'non'
         run: |
           {
             echo "## OWASP ZAP — passif, site en ligne"
@@ -133,7 +163,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Garder les rapports
-        if: always()
+        if: always() && steps.sonde.outputs.defi == 'non'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zap-rapports-public
