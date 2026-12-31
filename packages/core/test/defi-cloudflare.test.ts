@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('../../../scripts/defi-cloudflare.mjs', import.meta.url));
@@ -12,14 +15,18 @@ async function sonder(statut: number, entetes: Record<string, string>): Promise<
   const site = http.createServer((_req, res) => { res.writeHead(statut, entetes); res.end(); });
   await new Promise<void>((ok) => { site.listen(0, '127.0.0.1', ok); });
   const { port } = site.address() as AddressInfo;
+  const dossier = mkdtempSync(path.join(tmpdir(), 'defi-'));
+  const sortie = path.join(dossier, 'sortie');
   try {
-    return await new Promise((ok, ko) => {
+    await new Promise<void>((ok, ko) => {
       execFile(process.execPath, [SCRIPT, `http://127.0.0.1:${port}`],
-        { env: { ...process.env, NO_PROXY: '127.0.0.1', GITHUB_OUTPUT: '/dev/stdout' } },
-        (err, sortie) => { if (err) ko(err); else ok(sortie); });
+        { env: { ...process.env, NO_PROXY: '127.0.0.1', GITHUB_OUTPUT: sortie } },
+        (err) => { if (err) ko(err); else ok(); });
     });
+    return readFileSync(sortie, 'utf8');
   } finally {
     site.close();
+    rmSync(dossier, { recursive: true, force: true });
   }
 }
 
