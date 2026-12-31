@@ -115,7 +115,7 @@ jobs:
             echo "## OWASP ZAP — passif, site en ligne"
             echo
             echo "**Non mesuré** : Cloudflare a présenté son défi anti-robot à la machine de GitHub."
-            echo "L'image du site, elle, est visitée par ZAP à chaque PR et chaque lundi (\`zap.yml\`)."
+            echo "L'image du site, elle, est visitée par ZAP à chaque PR qui touche au site et chaque lundi (\`zap.yml\`)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installer ZAP (release officielle, empreinte vérifiée)

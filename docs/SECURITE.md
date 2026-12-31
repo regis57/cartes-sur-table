@@ -16,7 +16,7 @@
 | OWASP ZAP passif sur l'image | `zap.yml` | chaque PR, chaque lundi | bloquant (moyen ou haut) |
 | Contrôle externe du site en ligne (Observatory, DNS, en-têtes, cookies, redirection, version, Socket.io et ses en-têtes) | `securite.yml` → `scripts/securite-check.mjs` | chaque lundi, à la demande | bloquant |
 | Trivy sur l'image publiée | `securite.yml` | chaque lundi | bloquant |
-| ZAP passif sur le site en ligne | `securite.yml` | chaque lundi | bloquant |
+| ZAP passif sur le site en ligne | `securite.yml` | chaque lundi | bloquant, sauf « non mesuré » (voir plus bas) |
 | Description des pull requests : la signature qu'un outil y colle est retirée. Le script vient toujours de `main`, et ne modifie que le texte | `description-pr.yml` → `scripts/pr-description.mjs` | chaque PR ouverte ou modifiée, à la demande | corrigé |
 | Mises à jour | Dependabot (npm, Actions, Docker) | chaque semaine | PR à fusionner |
 | Wiki (journal, manifeste) | `wiki.yml` | chaque fusion sur `main` | publié |
@@ -25,6 +25,18 @@
 Les binaires de scan (Trivy, Opengrep, ZAP) sont pris dans leurs releases officielles,
 version et empreinte SHA-256 fixées dans les workflows, jamais par une action tierce.
 Les actions GitHub sont épinglées par SHA.
+
+### Quand Cloudflare répond à la place du site
+
+Certains jours, *Bot fight mode* présente son défi (403) aux machines de GitHub. ZAP et le
+contrôle externe liraient alors la page de Cloudflare et non la nôtre. L'atelier du lundi
+reconnaît ce défi à l'en-tête `cf-mitigated: challenge` et note ces points « non mesuré »,
+avec un avertissement, sans échouer. Un 403 sans cet en-tête reste un échec.
+
+Le défi reste actif : il protège le site, et l'offre gratuite ne permet pas d'en dispenser
+une machine précise par une règle. L'image, elle, est visitée par ZAP à chaque PR qui touche
+au site et chaque lundi, sans passer par Cloudflare. Si « non mesuré » revient plusieurs
+semaines de suite, lancer `node scripts/securite-check.mjs` depuis un ordinateur de la maison.
 
 ## Réglages Cloudflare attendus
 
